@@ -1,6 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export function cad_edit(body: string): string;
+
 export function contours(points_json: string, interval: number): string;
 
 export function design_grade(grade_json: string, station: number): string;
@@ -25,6 +27,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly cad_edit: (a: number, b: number) => [number, number];
     readonly contours: (a: number, b: number, c: number) => [number, number];
     readonly design_grade: (a: number, b: number, c: number) => [number, number];
     readonly earthwork: (a: number, b: number) => [number, number];

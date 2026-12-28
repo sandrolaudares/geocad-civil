@@ -10,11 +10,13 @@
 
 mod contour;
 mod earthwork;
+mod edit;
 mod geom;
 mod profile;
 mod tin;
 
 use contour::generate_contours;
+use edit::api_cad;
 use earthwork::cut_fill;
 use geom::{azimuth_deg, distance, memorial, Xy, Xyz};
 use profile::{grade_at, sample_alignment};
@@ -392,6 +394,16 @@ pub fn query_cached(x: f64, y: f64) -> String {
 #[wasm_bindgen]
 pub fn design_grade(grade_json: &str, station: f64) -> String {
     api_grade(grade_json, station)
+}
+
+pub fn api_cad_edit(body: &str) -> String {
+    api_cad(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn cad_edit(body: &str) -> String {
+    api_cad(body)
 }
 
 #[cfg(test)]

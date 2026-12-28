@@ -9,7 +9,43 @@ export interface SurveyPoint {
   desc: string;
 }
 
-export type EntityKind = "line" | "polyline" | "polygon" | "circle" | "point";
+export type EntityKind =
+  | "line"
+  | "polyline"
+  | "polygon"
+  | "circle"
+  | "point"
+  | "arc"
+  | "hatch"
+  | "insert"
+  | "dimension"
+  | "text";
+
+export type HatchPattern = "ANSI31" | "ANSI37" | "CONCRETE" | "SOIL" | "SOLID";
+export type DimKind = "linear" | "aligned" | "angular" | "radius" | "diameter" | "leader";
+
+export interface HatchStyle {
+  pattern: HatchPattern;
+  scale: number;
+  angle: number;
+  transparency: number;
+  segments: { a: XY; b: XY }[];
+  dots: XY[];
+  solid: boolean;
+}
+
+export interface DimStyle {
+  precision: number;
+  arrow: "seta" | "tick";
+  textHeight: number;
+  unit: "m";
+}
+
+export interface DimensionData {
+  kind: DimKind;
+  text: string;
+  measure: number;
+}
 
 export interface Entity {
   id: string;
@@ -19,6 +55,50 @@ export interface Entity {
   radius?: number;
   name?: string;
   z?: number;
+  rotation?: number;
+  scale?: number;
+  blockName?: string;
+  attributes?: Record<string, string>;
+  hatch?: HatchStyle;
+  dim?: DimensionData;
+  text?: string;
+  startAngle?: number;
+  endAngle?: number;
+}
+
+export interface BlockDef {
+  name: string;
+  base: XY;
+  entities: Entity[];
+  attributes: string[];
+}
+
+export interface XrefRef {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  dx: number;
+  dy: number;
+  entities: Entity[];
+  points: SurveyPoint[];
+  sourceKind?: "dxf" | "geojson" | "dwg";
+  sourceData?: string;
+}
+
+export interface SheetSetup {
+  size: "A4" | "A3" | "A2" | "A1" | "A0";
+  landscape: boolean;
+  scale: number;
+  institution: string;
+  projectName: string;
+  sheetName: string;
+  date: string;
+  responsible: string;
+  notes: string;
+  panX: number;
+  panY: number;
 }
 
 export interface Layer {
@@ -47,6 +127,10 @@ export interface Project {
   alignmentId: string | null;
   grade: GradePoint[];
   corridorId: string | null;
+  blocks: BlockDef[];
+  xrefs: XrefRef[];
+  dimStyle: DimStyle;
+  sheet: SheetSetup;
 }
 
 export interface TinResult {
@@ -141,7 +225,19 @@ export type ToolId =
   | "point"
   | "offset"
   | "measure"
-  | "pan";
+  | "pan"
+  | "trim"
+  | "extend"
+  | "fillet"
+  | "chamfer"
+  | "mirror"
+  | "rotate"
+  | "scale"
+  | "move"
+  | "copy"
+  | "hatch"
+  | "dim"
+  | "insert";
 
 export const CRS_OPTIONS: { id: string; label: string }[] = [
   { id: "EPSG:31983", label: "SIRGAS 2000 / UTM 23S" },
@@ -162,7 +258,31 @@ export function defaultLayers(): Layer[] {
     { name: "CURVAS", visible: true, locked: true, color: "#8a5a2b", width: 1 },
     { name: "PLATO", visible: true, locked: false, color: "#9c3b2e", width: 2 },
     { name: "ESTACAS", visible: true, locked: true, color: "#3d4f48", width: 1 },
+    { name: "COTAS", visible: true, locked: false, color: "#1d4e89", width: 1 },
+    { name: "HACHURA", visible: true, locked: false, color: "#5c6b64", width: 0.8 },
+    { name: "BLOCOS", visible: true, locked: false, color: "#14352c", width: 1.2 },
+    { name: "XREF", visible: true, locked: true, color: "#6d7f78", width: 1 },
   ];
+}
+
+export function defaultDimStyle(): DimStyle {
+  return { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" };
+}
+
+export function defaultSheet(): SheetSetup {
+  return {
+    size: "A3",
+    landscape: true,
+    scale: 500,
+    institution: "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+    projectName: "GeoCAD Civil",
+    sheetName: "01",
+    date: new Date().toISOString().slice(0, 10),
+    responsible: "",
+    notes: "",
+    panX: 0,
+    panY: 0,
+  };
 }
 
 export function emptyProject(name = "Novo desenho"): Project {
@@ -179,6 +299,23 @@ export function emptyProject(name = "Novo desenho"): Project {
     alignmentId: null,
     grade: [],
     corridorId: null,
+    blocks: [],
+    xrefs: [],
+    dimStyle: defaultDimStyle(),
+    sheet: defaultSheet(),
+  };
+}
+
+export function normalizeProject(project: Project): Project {
+  const base = emptyProject(project.name);
+  return {
+    ...base,
+    ...project,
+    layers: project.layers?.length ? project.layers : base.layers,
+    blocks: project.blocks ?? [],
+    xrefs: project.xrefs ?? [],
+    dimStyle: project.dimStyle ?? defaultDimStyle(),
+    sheet: { ...defaultSheet(), ...(project.sheet ?? {}) },
   };
 }
 

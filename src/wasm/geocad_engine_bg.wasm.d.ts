@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const cad_edit: (a: number, b: number) => [number, number];
 export const contours: (a: number, b: number, c: number) => [number, number];
 export const design_grade: (a: number, b: number, c: number) => [number, number];
 export const earthwork: (a: number, b: number) => [number, number];

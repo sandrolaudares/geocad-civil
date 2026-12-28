@@ -8,13 +8,17 @@ O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para We
 
 ## Recursos
 
-- CAD 2D: linha, polilinha, polígono, retângulo, círculo, ponto com cota, mover, offset, medida, OSNAP e Ortho.
+- CAD 2D: linha, polilinha, polígono, retângulo, círculo, ponto com cota, medida, OSNAP e Ortho.
+- Edição: TRIM, EXTEND, OFFSET, FILLET, CHAMFER, MIRROR, ROTATE, SCALE, MOVE, COPY e hachuras.
+- Blocos de topografia, referências externas (XREF) e cotagem técnica.
+- Prancha ABNT com carimbo, escala e exportação em PDF vetorial.
 - Topografia: importação de pontos XYZ e CSV, malha TIN por triangulação de Delaunay e consulta de cota no terreno.
 - Curvas de nível, com intervalo configurável, curvas mestras e intermediárias.
 - Alinhamento e perfil longitudinal, com estaqueamento e greide de projeto.
 - Volumes de corte e aterro.
 - Visão 3D do terreno, com órbita, zoom e exagero vertical.
-- Importação e exportação de GeoJSON, DXF e CSV, e pacote para QGIS.
+- Importação de GeoJSON, DXF, CSV e DWG. Exportação de GeoJSON, DXF, DWG, PDF da prancha e pacote para QGIS.
+- A leitura e a gravação de DWG usam a biblioteca MIT `acad-ts`, no próprio navegador. O DXF de intercâmbio com AutoCAD e Civil 3D também sai em R2010/R2018.
 
 Dois projetos de exemplo acompanham o aplicativo: Loteamento Serra Verde e Trecho Rodoviário MG-010.
 
@@ -53,7 +57,7 @@ Este projeto é distribuído sob a licença MIT. O texto completo está no arqui
 
 GeoCAD Civil is an open-source web CAD and civil engineering tool integrated with QGIS. It runs entirely in the browser. Geometry and earthwork calculations come from a Rust engine compiled to WebAssembly, with formal contracts inspired by Rattle.
 
-Main features: 2D CAD, Delaunay TIN, contours, longitudinal profile, cut and fill earthwork, a 3D terrain viewer, and import and export of QGIS, GeoJSON, DXF and CSV.
+Main features: 2D CAD editing, hatches, blocks, external references, technical dimensions, ABNT plot sheets, Delaunay TIN, contours, longitudinal profile, cut and fill earthwork, a 3D terrain viewer, and import and export of QGIS, GeoJSON, DXF, DWG and CSV.
 
 Live app: [https://geografia.lat/geocad/](https://geografia.lat/geocad/)
 

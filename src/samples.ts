@@ -102,6 +102,22 @@ export function loteamentoSerraVerde(): Project {
     alignmentId: axis.id,
     grade: [],
     corridorId: null,
+    blocks: [],
+    xrefs: [],
+    dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
+    sheet: {
+      size: "A3",
+      landscape: true,
+      scale: 500,
+      institution: "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+      projectName: "Loteamento Serra Verde",
+      sheetName: "01",
+      date: new Date().toISOString().slice(0, 10),
+      responsible: "",
+      notes: "",
+      panX: 0,
+      panY: 0,
+    },
   };
 }
 
@@ -227,6 +243,22 @@ export function trechoMg010(): Project {
     alignmentId: axis.id,
     grade,
     corridorId: corridor.id,
+    blocks: [],
+    xrefs: [],
+    dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
+    sheet: {
+      size: "A3",
+      landscape: true,
+      scale: 1000,
+      institution: "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+      projectName: "Trecho Rodoviário MG-010",
+      sheetName: "01",
+      date: new Date().toISOString().slice(0, 10),
+      responsible: "",
+      notes: "",
+      panX: 0,
+      panY: 0,
+    },
   };
 }
 
