@@ -16,6 +16,7 @@
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
+#app { display: flex; flex-direction: column; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 
@@ -86,7 +87,7 @@ button { cursor: pointer; }
 .workspace {
   display: grid;
   grid-template-columns: 64px 1fr 300px;
-  height: calc(100% - 132px);
+  flex: 1;
   min-height: 420px;
 }
 .tools {
@@ -191,6 +192,16 @@ th:first-child, td:first-child { text-align: left; }
 #coords { font-family: "IBM Plex Mono", monospace; margin-left: auto; }
 #cmd-form { flex: 1; min-width: 180px; }
 #cmd { width: 100%; }
+.legal {
+  margin: 0;
+  padding: 3px 10px 5px;
+  border-top: 1px solid var(--line);
+  background: #f7f4ee;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
 
 .modal {
   position: fixed;
@@ -242,7 +253,7 @@ th:first-child, td:first-child { text-align: left; }
 #toast {
   position: fixed;
   right: 16px;
-  bottom: 56px;
+  bottom: 72px;
   background: #14352c;
   color: white;
   padding: 10px 12px;
@@ -252,7 +263,7 @@ th:first-child, td:first-child { text-align: left; }
 }
 
 @media (max-width: 980px) {
-  .workspace { grid-template-columns: 56px 1fr; height: auto; }
+  .workspace { grid-template-columns: 56px 1fr; }
   .side { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
   .welcome-grid { grid-template-columns: 1fr; }
   #coords { margin-left: 0; }

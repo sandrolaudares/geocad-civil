@@ -2,9 +2,10 @@
   "name": "geocad-civil",
   "private": true,
   "version": "1.0.0",
-  "license": "MIT",
   "type": "module",
   "description": "GeoCAD Civil — CAD e Civil 3D no navegador, integrado ao QGIS.",
+  "license": "MIT",
+  "author": "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
   "scripts": {
     "wasm": "wasm-pack build rust-engine --target web --release --out-dir ../src/wasm",
     "dev": "vite",
