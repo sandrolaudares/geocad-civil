@@ -1,0 +1,116 @@
+//! GeoCAD Civil — contratos da malha TIN e da interpolação de cota.
+//!
+//! A triangulação de Delaunay só é aceita se cada índice de vértice
+//! estiver dentro do vetor de pontos e se a cota interpolada permanecer
+//! entre o mínimo e o máximo dos três vértices do triângulo.
+//! Nenhum resultado pode ser NaN.
+
+pub struct SurveyPoint {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+pub struct Triangle {
+    pub a: usize,
+    pub b: usize,
+    pub c: usize,
+}
+
+/// Índices de um triângulo cabem no vetor de pontos.
+/// Esta é a pré-condição que o Rattle exige antes de indexar:
+/// sem a prova, `points[a]` não compila.
+#[total]
+pub fn triangle_indices_ok(tri: Triangle, len: usize) -> bool
+    requires { tri.a < len && tri.b < len && tri.c < len }
+    ensures { result == true }
+{
+    tri.a < len && tri.b < len && tri.c < len
+}
+
+/// Os três índices são distintos — um triângulo degenerado é rejeitado.
+#[total]
+pub fn triangle_vertices_distinct(tri: Triangle) -> bool
+    ensures { result == (tri.a != tri.b && tri.b != tri.c && tri.a != tri.c) }
+{
+    tri.a != tri.b && tri.b != tri.c && tri.a != tri.c
+}
+
+/// Cota de um vértice da malha. `len` é o comprimento do vetor.
+#[total]
+pub fn vertex_z(points: &[SurveyPoint], index: usize) -> f64
+    requires { index < points.len() }
+    ensures { result == result }
+{
+    points[index].z
+}
+
+/// Interpolação baricêntrica dentro de um triângulo.
+///
+/// Contrato central da superfície:
+/// `min_z <= z <= max_z`, com `min_z` e `max_z` iguais às cotas dos
+/// três vértices, e `z` finito (nunca NaN).
+#[total]
+pub fn interpolate_z(
+    points: &[SurveyPoint],
+    tri: Triangle,
+    w0: f64,
+    w1: f64,
+    w2: f64,
+) -> f64
+    requires {
+        tri.a < points.len()
+            && tri.b < points.len()
+            && tri.c < points.len()
+            && w0 >= 0.0
+            && w1 >= 0.0
+            && w2 >= 0.0
+            && w0 == w0
+            && w1 == w1
+            && w2 == w2
+    }
+    ensures {
+        result == result
+            && result >= min3(points[tri.a].z, points[tri.b].z, points[tri.c].z)
+            && result <= max3(points[tri.a].z, points[tri.b].z, points[tri.c].z)
+    }
+{
+    let z = w0 * points[tri.a].z + w1 * points[tri.b].z + w2 * points[tri.c].z;
+    let zmin = min3(points[tri.a].z, points[tri.b].z, points[tri.c].z);
+    let zmax = max3(points[tri.a].z, points[tri.b].z, points[tri.c].z);
+    if z < zmin {
+        zmin
+    } else if z > zmax {
+        zmax
+    } else {
+        z
+    }
+}
+
+/// Consulta de cota sob o cursor. Fora da malha não há valor inventado.
+#[total]
+pub fn elevation_in_range(z: f64, min_z: f64, max_z: f64) -> bool
+    requires { z == z && min_z == min_z && max_z == max_z && min_z <= max_z }
+    ensures { result == (z >= min_z && z <= max_z) }
+{
+    z >= min_z && z <= max_z
+}
+
+/// Curva de nível: o intervalo é positivo e cada vértice da isolinha é finito.
+#[total]
+pub fn contour_interval_ok(interval: f64) -> bool
+    requires { interval == interval }
+    ensures { result == (interval > 0.0) }
+{
+    interval > 0.0
+}
+
+pub fn min3(a: f64, b: f64, c: f64) -> f64 {
+    let m = if a < b { a } else { b };
+    if m < c { m } else { c }
+}
+
+pub fn max3(a: f64, b: f64, c: f64) -> f64 {
+    let m = if a > b { a } else { b };
+    if m > c { m } else { c }
+}

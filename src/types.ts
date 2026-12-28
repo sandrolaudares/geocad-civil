@@ -1,0 +1,211 @@
+export type XY = { x: number; y: number };
+export type XYZ = { x: number; y: number; z: number };
+
+export interface SurveyPoint {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  desc: string;
+}
+
+export type EntityKind = "line" | "polyline" | "polygon" | "circle" | "point";
+
+export interface Entity {
+  id: string;
+  kind: EntityKind;
+  layer: string;
+  pts: XY[];
+  radius?: number;
+  name?: string;
+  z?: number;
+}
+
+export interface Layer {
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  color: string;
+  width: number;
+}
+
+export interface GradePoint {
+  station: number;
+  z: number;
+}
+
+export interface Project {
+  name: string;
+  crs: string;
+  layers: Layer[];
+  entities: Entity[];
+  points: SurveyPoint[];
+  stationStep: number;
+  contourInterval: number;
+  plateauZ: number | null;
+  plateauId: string | null;
+  alignmentId: string | null;
+  grade: GradePoint[];
+  corridorId: string | null;
+}
+
+export interface TinResult {
+  points: XYZ[];
+  triangles: [number, number, number][];
+  minZ: number;
+  maxZ: number;
+  validTriangles: number;
+}
+
+export interface ContourLine {
+  elevation: number;
+  master: boolean;
+  points: XY[];
+}
+
+export interface StationSample {
+  station: number;
+  x: number;
+  y: number;
+  terrainZ: number | null;
+}
+
+export interface ProfileResult {
+  length: number;
+  step: number;
+  samples: StationSample[];
+}
+
+export interface MemorialSide {
+  length: number;
+  azimuth: number;
+}
+
+export interface Memorial {
+  area: number;
+  hectares: number;
+  perimeter: number;
+  clockwise: boolean;
+  sides: MemorialSide[];
+  vertices: XY[];
+}
+
+export interface HeatCell {
+  x: number;
+  y: number;
+  delta: number;
+}
+
+export interface EarthworkResult {
+  cut: number;
+  fill: number;
+  net: number;
+  conserved: boolean;
+  cellArea: number;
+  cells: HeatCell[];
+  samples: number;
+}
+
+export interface MeasureResult {
+  distance: number;
+  azimuth: number;
+}
+
+export type EngineKind = "rust-wasm" | "typescript";
+
+export interface CivilEngine {
+  kind: EngineKind;
+  triangulate(points: XYZ[]): TinResult;
+  query(x: number, y: number): number | null;
+  contours(points: XYZ[], interval: number): ContourLine[];
+  profile(points: XYZ[], axis: XY[], step: number): ProfileResult;
+  earthwork(input: {
+    points: XYZ[];
+    polygon: XY[];
+    z?: number | null;
+    axis?: XY[];
+    grade?: GradePoint[];
+    cell?: number;
+  }): EarthworkResult;
+  memorial(ring: XY[]): Memorial;
+  measure(a: XY, b: XY): MeasureResult;
+}
+
+export type ToolId =
+  | "select"
+  | "line"
+  | "polyline"
+  | "polygon"
+  | "rect"
+  | "circle"
+  | "point"
+  | "offset"
+  | "measure"
+  | "pan";
+
+export const CRS_OPTIONS: { id: string; label: string }[] = [
+  { id: "EPSG:31983", label: "SIRGAS 2000 / UTM 23S" },
+  { id: "EPSG:31982", label: "SIRGAS 2000 / UTM 22S" },
+  { id: "EPSG:31984", label: "SIRGAS 2000 / UTM 24S" },
+  { id: "EPSG:31981", label: "SIRGAS 2000 / UTM 21S" },
+  { id: "EPSG:31985", label: "SIRGAS 2000 / UTM 25S" },
+  { id: "EPSG:4326", label: "WGS 84 (graus)" },
+];
+
+export function defaultLayers(): Layer[] {
+  return [
+    { name: "0", visible: true, locked: false, color: "#1d3b34", width: 1.4 },
+    { name: "LOTES", visible: true, locked: false, color: "#0f6e56", width: 1.8 },
+    { name: "EIXO", visible: true, locked: false, color: "#b86e2a", width: 2.4 },
+    { name: "PONTOS", visible: true, locked: false, color: "#1d4e89", width: 1.2 },
+    { name: "TIN", visible: true, locked: true, color: "#6d7f78", width: 0.7 },
+    { name: "CURVAS", visible: true, locked: true, color: "#8a5a2b", width: 1 },
+    { name: "PLATO", visible: true, locked: false, color: "#9c3b2e", width: 2 },
+    { name: "ESTACAS", visible: true, locked: true, color: "#3d4f48", width: 1 },
+  ];
+}
+
+export function emptyProject(name = "Novo desenho"): Project {
+  return {
+    name,
+    crs: "EPSG:31983",
+    layers: defaultLayers(),
+    entities: [],
+    points: [],
+    stationStep: 20,
+    contourInterval: 1,
+    plateauZ: null,
+    plateauId: null,
+    alignmentId: null,
+    grade: [],
+    corridorId: null,
+  };
+}
+
+export function uid(prefix = "id"): string {
+  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function layerOf(project: Project, name: string): Layer | undefined {
+  return project.layers.find((l) => l.name === name);
+}
+
+export function entityById(project: Project, id: string | null): Entity | undefined {
+  if (!id) return undefined;
+  return project.entities.find((e) => e.id === id);
+}
+
+export function closedRing(entity: Entity): XY[] | null {
+  if (entity.kind === "polygon" && entity.pts.length >= 3) return entity.pts;
+  if (entity.kind === "circle" && entity.pts[0] && entity.radius) {
+    const c = entity.pts[0];
+    const r = entity.radius;
+    const ring: XY[] = [];
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      ring.push({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
+    }
+    return ring;
+  }
+  return null;
+}

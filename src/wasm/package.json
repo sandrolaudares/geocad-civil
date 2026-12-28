@@ -1,0 +1,17 @@
+{
+  "name": "geocad-engine",
+  "type": "module",
+  "description": "GeoCAD Civil — núcleo de geometria e terraplenagem em Rust (dialeto de partida do Rattle), compilado para WebAssembly.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "files": [
+    "geocad_engine_bg.wasm",
+    "geocad_engine.js",
+    "geocad_engine.d.ts"
+  ],
+  "main": "geocad_engine.js",
+  "types": "geocad_engine.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

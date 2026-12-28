@@ -1,0 +1,7 @@
+node_modules/
+dist/
+rust-engine/target/
+src/wasm/.gitignore
+.DS_Store
+*.log
+.hostinger/

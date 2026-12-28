@@ -1,0 +1,517 @@
+import { hypsometric, niceStep } from "../format";
+import type {
+  ContourLine,
+  EarthworkResult,
+  Entity,
+  ProfileResult,
+  Project,
+  TinResult,
+  ToolId,
+  XY,
+} from "../types";
+import { layerOf } from "../types";
+
+export interface SnapHit {
+  point: XY;
+  kind: "fim" | "vertice" | "meio";
+}
+
+export interface ViewportState {
+  project: Project;
+  tin: TinResult | null;
+  contours: ContourLine[];
+  earthwork: EarthworkResult | null;
+  profile: ProfileResult | null;
+  showTin: boolean;
+  showContours: boolean;
+  showHeat: boolean;
+  selectedId: string | null;
+  draft: XY[];
+  cursor: XY | null;
+  snap: SnapHit | null;
+  measure: { a: XY; b: XY } | null;
+  tool: ToolId;
+  grid: boolean;
+}
+
+export class Viewport {
+  readonly canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  scale = 1;
+  originX = 0;
+  originY = 0;
+  width = 1;
+  height = 1;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas 2D indisponível");
+    this.ctx = ctx;
+  }
+
+  resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  worldToScreen(p: XY): XY {
+    return {
+      x: (p.x - this.originX) * this.scale + this.width / 2,
+      y: this.height / 2 - (p.y - this.originY) * this.scale,
+    };
+  }
+
+  screenToWorld(x: number, y: number): XY {
+    return {
+      x: this.originX + (x - this.width / 2) / this.scale,
+      y: this.originY - (y - this.height / 2) / this.scale,
+    };
+  }
+
+  eventWorld(ev: PointerEvent | WheelEvent | MouseEvent): XY {
+    const rect = this.canvas.getBoundingClientRect();
+    return this.screenToWorld(ev.clientX - rect.left, ev.clientY - rect.top);
+  }
+
+  panBy(dx: number, dy: number): void {
+    this.originX -= dx / this.scale;
+    this.originY += dy / this.scale;
+  }
+
+  zoomAt(screenX: number, screenY: number, factor: number): void {
+    const before = this.screenToWorld(screenX, screenY);
+    this.scale = Math.min(80, Math.max(0.002, this.scale * factor));
+    const after = this.screenToWorld(screenX, screenY);
+    this.originX += before.x - after.x;
+    this.originY += before.y - after.y;
+  }
+
+  fit(project: Project): void {
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const p of project.points) {
+      xs.push(p.x);
+      ys.push(p.y);
+    }
+    for (const e of project.entities) {
+      for (const p of e.pts) {
+        xs.push(p.x);
+        ys.push(p.y);
+      }
+      if (e.kind === "circle" && e.pts[0] && e.radius) {
+        xs.push(e.pts[0].x - e.radius, e.pts[0].x + e.radius);
+        ys.push(e.pts[0].y - e.radius, e.pts[0].y + e.radius);
+      }
+    }
+    if (!xs.length) {
+      this.originX = 0;
+      this.originY = 0;
+      this.scale = 1;
+      return;
+    }
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    this.originX = (minX + maxX) / 2;
+    this.originY = (minY + maxY) / 2;
+    const pad = 48;
+    const sx = (this.width - pad * 2) / Math.max(1e-6, maxX - minX);
+    const sy = (this.height - pad * 2) / Math.max(1e-6, maxY - minY);
+    this.scale = Math.max(0.002, Math.min(sx, sy));
+  }
+
+  snap(world: XY, project: Project, enabled: boolean, pixelTol = 12): SnapHit | null {
+    if (!enabled) return null;
+    const tol = pixelTol / this.scale;
+    let best: SnapHit | null = null;
+    let bestD = tol;
+    const consider = (point: XY, kind: SnapHit["kind"]) => {
+      const d = Math.hypot(point.x - world.x, point.y - world.y);
+      if (d <= bestD) {
+        bestD = d;
+        best = { point, kind };
+      }
+    };
+    for (const p of project.points) consider({ x: p.x, y: p.y }, "vertice");
+    for (const e of project.entities) {
+      const layer = layerOf(project, e.layer);
+      if (layer && !layer.visible) continue;
+      for (const p of e.pts) consider(p, e.kind === "line" || e.kind === "polyline" ? "fim" : "vertice");
+      if (e.kind === "circle" && e.pts[0]) consider(e.pts[0], "vertice");
+      const segs = segmentsOf(e);
+      for (const [a, b] of segs) {
+        consider({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, "meio");
+      }
+    }
+    return best;
+  }
+
+  hitEntity(world: XY, project: Project, pixelTol = 8): Entity | null {
+    const tol = pixelTol / this.scale;
+    let best: Entity | null = null;
+    let bestD = tol;
+    for (let i = project.entities.length - 1; i >= 0; i--) {
+      const e = project.entities[i];
+      const layer = layerOf(project, e.layer);
+      if (layer && (!layer.visible || layer.locked)) continue;
+      if (e.kind === "circle" && e.pts[0] && e.radius) {
+        const d = Math.abs(Math.hypot(world.x - e.pts[0].x, world.y - e.pts[0].y) - e.radius);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+        continue;
+      }
+      if (e.kind === "polygon" && pointIn(world, e.pts)) {
+        return e;
+      }
+      for (const [a, b] of segmentsOf(e)) {
+        const d = distToSeg(world, a, b);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+      if (e.kind === "point" && e.pts[0]) {
+        const d = Math.hypot(world.x - e.pts[0].x, world.y - e.pts[0].y);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+    }
+    return best;
+  }
+
+  hitVertex(world: XY, entity: Entity, pixelTol = 10): number {
+    const tol = pixelTol / this.scale;
+    let best = -1;
+    let bestD = tol;
+    entity.pts.forEach((p, i) => {
+      const d = Math.hypot(world.x - p.x, world.y - p.y);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
+  }
+
+  draw(state: ViewportState): void {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.width, this.height);
+    ctx.fillStyle = "#e7efe8";
+    ctx.fillRect(0, 0, this.width, this.height);
+    if (state.grid) this.drawGrid();
+    if (state.showHeat && state.earthwork) this.drawHeat(state.earthwork);
+    if (state.showTin && state.tin) this.drawTin(state.tin);
+    if (state.showContours) this.drawContours(state.contours);
+    this.drawEntities(state);
+    this.drawPoints(state.project);
+    if (state.profile) this.drawStations(state.profile);
+    this.drawDraft(state);
+    if (state.measure) this.drawMeasure(state.measure);
+    if (state.snap) this.drawSnap(state.snap);
+    this.drawChrome();
+  }
+
+  private drawGrid(): void {
+    const ctx = this.ctx;
+    const step = niceStep(80 / this.scale);
+    const tl = this.screenToWorld(0, 0);
+    const br = this.screenToWorld(this.width, this.height);
+    const minX = Math.min(tl.x, br.x);
+    const maxX = Math.max(tl.x, br.x);
+    const minY = Math.min(tl.y, br.y);
+    const maxY = Math.max(tl.y, br.y);
+    ctx.strokeStyle = "rgba(40, 70, 60, 0.12)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const x0 = Math.floor(minX / step) * step;
+    for (let x = x0; x <= maxX; x += step) {
+      const a = this.worldToScreen({ x, y: minY });
+      const b = this.worldToScreen({ x, y: maxY });
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    const y0 = Math.floor(minY / step) * step;
+    for (let y = y0; y <= maxY; y += step) {
+      const a = this.worldToScreen({ x: minX, y });
+      const b = this.worldToScreen({ x: maxX, y });
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+  }
+
+  private drawTin(tin: TinResult): void {
+    const ctx = this.ctx;
+    const span = Math.max(1e-6, tin.maxZ - tin.minZ);
+    for (const [ia, ib, ic] of tin.triangles) {
+      const a = tin.points[ia];
+      const b = tin.points[ib];
+      const c = tin.points[ic];
+      if (!a || !b || !c) continue;
+      const z = (a.z + b.z + c.z) / 3;
+      const pa = this.worldToScreen(a);
+      const pb = this.worldToScreen(b);
+      const pc = this.worldToScreen(c);
+      ctx.beginPath();
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.lineTo(pc.x, pc.y);
+      ctx.closePath();
+      ctx.fillStyle = hypsometric((z - tin.minZ) / span);
+      ctx.globalAlpha = 0.55;
+      ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = "rgba(30, 50, 44, 0.35)";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  private drawContours(lines: ContourLine[]): void {
+    const ctx = this.ctx;
+    for (const line of lines) {
+      if (line.points.length < 2) continue;
+      ctx.beginPath();
+      const p0 = this.worldToScreen(line.points[0]);
+      ctx.moveTo(p0.x, p0.y);
+      for (let i = 1; i < line.points.length; i++) {
+        const p = this.worldToScreen(line.points[i]);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = line.master ? "#6d3f16" : "#a56b32";
+      ctx.lineWidth = line.master ? 1.8 : 0.9;
+      ctx.stroke();
+      if (line.master && line.points.length > 2) {
+        const mid = line.points[Math.floor(line.points.length / 2)];
+        const s = this.worldToScreen(mid);
+        ctx.fillStyle = "#5c3412";
+        ctx.font = "11px 'IBM Plex Mono', monospace";
+        ctx.fillText(line.elevation.toFixed(1), s.x + 3, s.y - 3);
+      }
+    }
+  }
+
+  private drawHeat(ew: EarthworkResult): void {
+    const ctx = this.ctx;
+    const side = Math.sqrt(Math.max(ew.cellArea, 1e-6));
+    let maxAbs = 0.01;
+    for (const c of ew.cells) maxAbs = Math.max(maxAbs, Math.abs(c.delta));
+    for (const c of ew.cells) {
+      const p = this.worldToScreen({ x: c.x - side / 2, y: c.y + side / 2 });
+      const w = side * this.scale;
+      const t = Math.min(1, Math.abs(c.delta) / maxAbs);
+      ctx.fillStyle = c.delta >= 0 ? `rgba(168, 52, 42, ${0.18 + t * 0.55})` : `rgba(36, 92, 168, ${0.18 + t * 0.55})`;
+      ctx.fillRect(p.x, p.y, w, w);
+    }
+  }
+
+  private drawEntities(state: ViewportState): void {
+    const ctx = this.ctx;
+    for (const e of state.project.entities) {
+      const layer = layerOf(state.project, e.layer);
+      if (layer && !layer.visible) continue;
+      const selected = e.id === state.selectedId;
+      ctx.strokeStyle = selected ? "#c45c26" : layer?.color ?? "#1d3b34";
+      ctx.fillStyle = selected ? "rgba(196, 92, 38, 0.12)" : "rgba(15, 110, 86, 0.08)";
+      ctx.lineWidth = (layer?.width ?? 1.4) + (selected ? 1.2 : 0);
+      if (e.kind === "circle" && e.pts[0] && e.radius) {
+        const c = this.worldToScreen(e.pts[0]);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, e.radius * this.scale, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (e.pts.length) {
+        ctx.beginPath();
+        const p0 = this.worldToScreen(e.pts[0]);
+        ctx.moveTo(p0.x, p0.y);
+        for (let i = 1; i < e.pts.length; i++) {
+          const p = this.worldToScreen(e.pts[i]);
+          ctx.lineTo(p.x, p.y);
+        }
+        if (e.kind === "polygon") {
+          ctx.closePath();
+          ctx.fill();
+        }
+        if (e.kind === "point") {
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fillRect(p0.x - 3, p0.y - 3, 6, 6);
+        } else {
+          ctx.stroke();
+        }
+      }
+      if (selected) {
+        for (const p of e.pts) {
+          const s = this.worldToScreen(p);
+          ctx.fillStyle = "#fff";
+          ctx.strokeStyle = "#c45c26";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.rect(s.x - 4, s.y - 4, 8, 8);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      if (e.name && e.pts[0]) {
+        const c = centroid(e.pts);
+        const s = this.worldToScreen(c);
+        ctx.fillStyle = "#24352f";
+        ctx.font = "12px Outfit, sans-serif";
+        ctx.fillText(e.name, s.x + 4, s.y - 4);
+      }
+    }
+  }
+
+  private drawPoints(project: Project): void {
+    const layer = layerOf(project, "PONTOS");
+    if (layer && !layer.visible) return;
+    const ctx = this.ctx;
+    ctx.fillStyle = layer?.color ?? "#1d4e89";
+    ctx.font = "10px 'IBM Plex Mono', monospace";
+    for (const p of project.points) {
+      const s = this.worldToScreen(p);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      if (this.scale > 1.6) {
+        ctx.fillStyle = "#1d4e89";
+        ctx.fillText(p.z.toFixed(1), s.x + 4, s.y - 3);
+        ctx.fillStyle = layer?.color ?? "#1d4e89";
+      }
+    }
+  }
+
+  private drawStations(profile: ProfileResult): void {
+    const ctx = this.ctx;
+    ctx.fillStyle = "#3d4f48";
+    ctx.font = "10px 'IBM Plex Mono', monospace";
+    for (const s of profile.samples) {
+      const p = this.worldToScreen(s);
+      ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+    }
+  }
+
+  private drawDraft(state: ViewportState): void {
+    if (!state.draft.length) return;
+    const ctx = this.ctx;
+    ctx.strokeStyle = "#c45c26";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    const p0 = this.worldToScreen(state.draft[0]);
+    ctx.moveTo(p0.x, p0.y);
+    for (let i = 1; i < state.draft.length; i++) {
+      const p = this.worldToScreen(state.draft[i]);
+      ctx.lineTo(p.x, p.y);
+    }
+    if (state.cursor) {
+      const c = this.worldToScreen(state.cursor);
+      ctx.lineTo(c.x, c.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  private drawMeasure(m: { a: XY; b: XY }): void {
+    const ctx = this.ctx;
+    const a = this.worldToScreen(m.a);
+    const b = this.worldToScreen(m.b);
+    ctx.strokeStyle = "#1d4e89";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  private drawSnap(snap: SnapHit): void {
+    const ctx = this.ctx;
+    const s = this.worldToScreen(snap.point);
+    ctx.strokeStyle = "#0f6e56";
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(s.x - 6, s.y - 6, 12, 12);
+  }
+
+  private drawChrome(): void {
+    const ctx = this.ctx;
+    const meters = niceStep(90 / this.scale);
+    const px = meters * this.scale;
+    const x = 16;
+    const y = this.height - 22;
+    ctx.strokeStyle = "#1d3b34";
+    ctx.fillStyle = "#1d3b34";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + px, y);
+    ctx.moveTo(x, y - 4);
+    ctx.lineTo(x, y + 4);
+    ctx.moveTo(x + px, y - 4);
+    ctx.lineTo(x + px, y + 4);
+    ctx.stroke();
+    ctx.font = "11px 'IBM Plex Mono', monospace";
+    ctx.fillText(`${meters} m`, x, y - 8);
+
+    const nx = this.width - 28;
+    const ny = 36;
+    ctx.beginPath();
+    ctx.moveTo(nx, ny + 16);
+    ctx.lineTo(nx, ny - 14);
+    ctx.lineTo(nx - 5, ny - 4);
+    ctx.moveTo(nx, ny - 14);
+    ctx.lineTo(nx + 5, ny - 4);
+    ctx.stroke();
+    ctx.fillText("N", nx - 4, ny + 28);
+  }
+}
+
+function segmentsOf(e: Entity): [XY, XY][] {
+  const segs: [XY, XY][] = [];
+  if (e.kind === "circle") return segs;
+  for (let i = 0; i < e.pts.length - 1; i++) segs.push([e.pts[i], e.pts[i + 1]]);
+  if (e.kind === "polygon" && e.pts.length > 2) segs.push([e.pts[e.pts.length - 1], e.pts[0]]);
+  if (e.kind === "line" && e.pts.length >= 2) return [[e.pts[0], e.pts[1]]];
+  return segs;
+}
+
+function distToSeg(p: XY, a: XY, b: XY): number {
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const len2 = vx * vx + vy * vy;
+  const t = len2 < 1e-18 ? 0 : Math.min(1, Math.max(0, ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2));
+  return Math.hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy));
+}
+
+function pointIn(p: XY, ring: XY[]): boolean {
+  let inside = false;
+  let j = ring.length - 1;
+  for (let i = 0; i < ring.length; i++) {
+    const yi = ring[i].y;
+    const yj = ring[j].y;
+    if (yi > p.y !== yj > p.y && p.x < ((ring[j].x - ring[i].x) * (p.y - yi)) / (yj - yi) + ring[i].x) {
+      inside = !inside;
+    }
+    j = i;
+  }
+  return inside;
+}
+
+function centroid(pts: XY[]): XY {
+  let x = 0;
+  let y = 0;
+  for (const p of pts) {
+    x += p.x;
+    y += p.y;
+  }
+  return { x: x / pts.length, y: y / pts.length };
+}
