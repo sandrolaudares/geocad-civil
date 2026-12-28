@@ -1,7 +1,13 @@
 import type { ContourLine, Entity, Project, TinResult, XY } from "../types";
 import { explodeInsert } from "../cad/blocks";
 import { dimensionGraphics } from "../cad/dims";
-import { MM_TO_PT, buildPdf, pdfLine, pdfPolyline, pdfRect, pdfText } from "../io/pdf";
+import { MM_TO_PT, buildPdfPages, pdfLine, pdfPolyline, pdfRect, pdfText } from "../io/pdf";
+
+let sheetNotes: () => string[] = () => [];
+
+export function setSheetNotes(provider: () => string[]): void {
+  sheetNotes = provider;
+}
 
 export const ABNT_MM: Record<string, { w: number; h: number }> = {
   A4: { w: 210, h: 297 },
@@ -203,7 +209,22 @@ export function exportSheetPdf(project: Project, tin: TinResult | null, contours
   cmds.push(pdfText(tx + tw * 0.62 + 6, ty + 18, 8, `Observações: ${project.sheet.notes || "—"}`));
   cmds.push(pdfText(tx + tw * 0.62 + 6, ty + 7, 7, "Licença MIT"));
 
-  return buildPdf({ widthMm: size.w, heightMm: size.h, commands: cmds });
+  const pages = [{ widthMm: size.w, heightMm: size.h, commands: cmds }];
+  const notes = sheetNotes();
+  if (notes.length) {
+    const noteCmds = [
+      pdfText(36, size.h * MM_TO_PT - 36, 12, "Notas de Serviço de Terraplenagem"),
+      pdfText(36, size.h * MM_TO_PT - 52, 8, project.sheet.institution),
+    ];
+    let y = size.h * MM_TO_PT - 70;
+    for (const line of notes.slice(0, 36)) {
+      noteCmds.push(pdfText(28, y, 7, line));
+      y -= 11;
+    }
+    noteCmds.push(pdfText(28, 24, 7, "© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT"));
+    pages.push({ widthMm: size.w, heightMm: size.h, commands: noteCmds });
+  }
+  return buildPdfPages(pages);
 }
 
 export function drawSheetPreview(canvas: HTMLCanvasElement, project: Project, tin: TinResult | null = null, contours: ContourLine[] = []): void {

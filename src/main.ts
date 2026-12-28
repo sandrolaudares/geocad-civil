@@ -3,6 +3,7 @@ import geometrySrc from "../rattle-core/geometry.rattle?raw";
 import tinSrc from "../rattle-core/tin.rattle?raw";
 import earthworkSrc from "../rattle-core/earthwork.rattle?raw";
 import editSrc from "../rattle-core/edit.rattle?raw";
+import corridorSrc from "../rattle-core/corridor.rattle?raw";
 import {
   applyOffset,
   bindPhase1,
@@ -27,7 +28,20 @@ import {
   parseGeoJson,
   parsePointsCsv,
 } from "./io/exchange";
-import { loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import { estradaDoParque, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import {
+  bindRoad,
+  bindRoadTabs,
+  clearRoadResult,
+  computeRoad,
+  exposeRoad,
+  placeRoadPi,
+  roadNotesLines,
+  roadOverlay,
+  roadResult,
+  syncRoadPanel,
+} from "./road/phase2";
+import { setSheetNotes } from "./plot/sheet";
 import {
   closedRing,
   CRS_OPTIONS,
@@ -91,6 +105,7 @@ const hints: Record<number, string> = {
   5: "Corte e aterro: selecione o platô, informe a cota Z, ou use o greide do eixo.",
   6: "Visão 3D: orbite com o mouse e ajuste o exagero vertical no painel.",
   7: "Exporte GeoJSON, DXF ou o pacote QGIS. O SRC escolhido vai nos arquivos.",
+  8: "Projeto viário: marque os PIs, ajuste o greide e calcule o corredor, as seções e o diagrama de Bruckner.",
 };
 
 function $(id: string): HTMLElement {
@@ -209,6 +224,7 @@ function redraw(): void {
     measure,
     tool,
     grid,
+    road: roadOverlay(),
   });
   updateCoords();
 }
@@ -411,6 +427,9 @@ function renderAll(): void {
   project = normalizeProject(project);
   syncPhase1Panel(phase1Host());
   exposePhase1(phase1Host());
+  syncRoadPanel();
+  exposeRoad();
+  if (step === 6) $("road-panel").hidden = true;
   renderLayers();
   renderPoints();
   renderStats();
@@ -535,7 +554,7 @@ function open3d(): void {
     showTin = true;
     const ex = Number((document.querySelector("#exaggeration") as HTMLInputElement).value) || 6;
     terrain.setVisible(true);
-    terrain.show(tin, contours, project.entities, ex);
+    terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null);
     if (!view3dHost.querySelector("canvas")) {
       toast("A visão 3D precisa de WebGL neste navegador.");
     }
@@ -544,9 +563,10 @@ function open3d(): void {
   }
 }
 
-function loadSample(kind: "serra" | "mg"): void {
+function loadSample(kind: "serra" | "mg" | "parque"): void {
   pushUndo();
-  project = kind === "serra" ? loteamentoSerraVerde() : trechoMg010();
+  clearRoadResult();
+  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : estradaDoParque();
   tin = null;
   contours = [];
   profile = null;
@@ -574,6 +594,18 @@ function loadSample(kind: "serra" | "mg"): void {
   viewport.resize();
   viewport.fit(project);
   renderAll();
+  if (kind === "parque") {
+    step = 8;
+    computeRoad(false)
+      .then(() => {
+        viewport.resize();
+        viewport.fit(project);
+        renderAll();
+        toast(`${project.name} carregado.`);
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : "não foi possível calcular o corredor"));
+    return;
+  }
   toast(`${project.name} carregado.`);
 }
 
@@ -741,6 +773,7 @@ function applyCommand(raw: string): void {
 }
 
 function acceptPoint(world: XY): void {
+  if (placeRoadPi(world)) return;
   if (tool === "point") {
     addPoint(world);
     return;
@@ -822,6 +855,7 @@ function bind(): void {
     }
     if (ev.button !== 0) return;
     const world = pointerWorld(ev);
+    if (placeRoadPi(world)) return;
     if (await handlePhase1Click(phase1Host(), pointerWorld(ev))) return;
     if (tool === "select") {
       const hit = viewport.hitEntity(world, project);
@@ -943,7 +977,7 @@ function bind(): void {
     btn.addEventListener("click", () => setTool(btn.dataset.tool as ToolId));
   });
   document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg"));
+    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque"));
   });
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -951,7 +985,13 @@ function bind(): void {
       if (step === 2 && !tin && project.points.length >= 3) generateTin();
       else if (step === 3) generateContours();
       else if (step === 4) generateProfile();
-      else renderAll();
+      else if (step === 8) {
+        const panel = document.getElementById("road-panel");
+        if (panel) panel.hidden = false;
+        if (project.road.pis.length >= 2) {
+          computeRoad().catch((err) => toast(err instanceof Error ? err.message : "falha no projeto viário"));
+        } else renderAll();
+      } else renderAll();
     });
   });
 
@@ -1145,7 +1185,17 @@ function bind(): void {
   });
 
   bindPhase1(phase1Host());
-  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc };
+  bindRoad({
+    project: () => project,
+    points: () => surveyXYZ(),
+    toast,
+    pushUndo,
+    refresh: () => renderAll(),
+    fit: () => viewport.fit(project),
+  });
+  bindRoadTabs();
+  setSheetNotes(() => roadNotesLines());
+  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc };
   $("btn-rattle").addEventListener("click", () => {
     $("rattle-modal").hidden = false;
     updateRattleBadges();
@@ -1246,6 +1296,7 @@ function updateRattleBadges(): void {
         : "Conservação de volume pendente"
       : "Volume ainda não calculado",
     engine.kind === "rust-wasm" ? "Motor Rust/WASM ativo" : "Motor TypeScript de reserva",
+    roadResult()?.corridor ? "Corredor com offset fechado e raio mínimo conferido" : "Corredor ainda não calculado",
     project.sheet.scale > 0 ? "Escala ABNT da viewport válida" : "Escala ABNT pendente",
     project.entities.some((e) => e.kind === "hatch") ? "Hachura em polígono fechado verificada" : "Hachura ainda não aplicada",
   ];

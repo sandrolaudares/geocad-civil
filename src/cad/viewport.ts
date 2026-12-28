@@ -11,6 +11,8 @@ import type {
 } from "../types";
 import { layerOf } from "../types";
 import { dimensionGraphics } from "./dims";
+import { formatDnitStation } from "../format";
+import type { RoadOverlay } from "../road/phase2";
 
 export interface SnapHit {
   point: XY;
@@ -33,6 +35,7 @@ export interface ViewportState {
   measure: { a: XY; b: XY } | null;
   tool: ToolId;
   grid: boolean;
+  road?: RoadOverlay | null;
 }
 
 export class Viewport {
@@ -225,10 +228,59 @@ export class Viewport {
     this.drawEntities(state);
     this.drawPoints(state.project);
     if (state.profile) this.drawStations(state.profile);
+    if (state.road) this.drawRoad(state.road);
     this.drawDraft(state);
     if (state.measure) this.drawMeasure(state.measure);
     if (state.snap) this.drawSnap(state.snap);
     this.drawChrome();
+  }
+
+  private drawRoad(road: RoadOverlay): void {
+    const ctx = this.ctx;
+    const stroke = (pts: { x: number; y: number }[], color: string, width: number) => {
+      if (pts.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const s = this.worldToScreen(p);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.stroke();
+    };
+    stroke(road.leftDay, "#9c3b2e", 1.6);
+    stroke(road.rightDay, "#9c3b2e", 1.6);
+    stroke(road.leftEdge, "#1d4e89", 1.2);
+    stroke(road.rightEdge, "#1d4e89", 1.2);
+    stroke(road.center, "#b86e2a", 2.2);
+    ctx.fillStyle = "#1d3b34";
+    ctx.font = "10px Outfit, sans-serif";
+    for (const st of road.stations) {
+      const c = this.worldToScreen(st);
+      const nx = Math.cos(st.heading);
+      const ny = -Math.sin(st.heading);
+      const tick = st.label ? 9 : 5;
+      ctx.strokeStyle = st.label ? "#9c3b2e" : "#3d4f48";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(c.x - nx * tick, c.y - ny * tick);
+      ctx.lineTo(c.x + nx * tick, c.y + ny * tick);
+      ctx.stroke();
+      const major = Math.abs(st.station / 40 - Math.round(st.station / 40)) < 1e-6;
+      if (st.label || major || this.scale > 2.2) {
+        const text = st.label ? `${formatDnitStation(st.station)} ${st.label}` : formatDnitStation(st.station);
+        ctx.fillStyle = st.label ? "#9c3b2e" : "#1d3b34";
+        ctx.fillText(text, c.x + 6, c.y - 4);
+      }
+    }
+    for (const pi of road.pis) {
+      const s = this.worldToScreen(pi);
+      ctx.fillStyle = "#14352c";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   private drawGrid(): void {

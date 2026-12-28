@@ -21,6 +21,8 @@ export function query_cached(x: number, y: number): string;
 
 export function query_elevation(points_json: string, x: number, y: number): string;
 
+export function road_design(body: string): string;
+
 export function triangulate(points_json: string): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -37,6 +39,7 @@ export interface InitOutput {
     readonly profile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly query_cached: (a: number, b: number) => [number, number];
     readonly query_elevation: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly road_design: (a: number, b: number) => [number, number];
     readonly triangulate: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

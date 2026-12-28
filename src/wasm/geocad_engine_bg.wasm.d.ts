@@ -11,6 +11,7 @@ export const memorial_polygon: (a: number, b: number) => [number, number];
 export const profile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const query_cached: (a: number, b: number) => [number, number];
 export const query_elevation: (a: number, b: number, c: number, d: number) => [number, number];
+export const road_design: (a: number, b: number) => [number, number];
 export const triangulate: (a: number, b: number) => [number, number];
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __wbindgen_malloc: (a: number, b: number) => number;

@@ -26,6 +26,26 @@ export function azimuthDms(deg: number): string {
   return `${deg2 % 360}°${String(min2).padStart(2, "0")}'${String(sec).padStart(2, "0")}"`;
 }
 
+/** Estaca DNIT a cada 20 m: E0+0,00, E1+0,00, E1+12,40. */
+export function formatDnitStation(meters: number): string {
+  if (!Number.isFinite(meters)) return "—";
+  const sign = meters < 0 ? "-" : "";
+  const abs = Math.abs(meters);
+  const n = Math.floor(abs / 20 + 1e-9);
+  let rest = abs - n * 20;
+  if (rest >= 19.995) {
+    return `${sign}E${n + 1}+0,00`;
+  }
+  const whole = Math.floor(rest);
+  let cm = Math.round((rest - whole) * 100);
+  let whole2 = whole;
+  if (cm === 100) {
+    whole2 += 1;
+    cm = 0;
+  }
+  return `${sign}E${n}+${whole2},${String(cm).padStart(2, "0")}`;
+}
+
 /** Estaqueamento rodoviário brasileiro: 0+020,00 para 20 m. */
 export function formatStation(meters: number): string {
   if (!Number.isFinite(meters)) return "—";

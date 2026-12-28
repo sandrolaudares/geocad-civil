@@ -13,6 +13,7 @@ mod earthwork;
 mod edit;
 mod geom;
 mod profile;
+mod road;
 mod tin;
 
 use contour::generate_contours;
@@ -20,6 +21,7 @@ use edit::api_cad;
 use earthwork::cut_fill;
 use geom::{azimuth_deg, distance, memorial, Xy, Xyz};
 use profile::{grade_at, sample_alignment};
+use road::api_road;
 use serde::Deserialize;
 use serde_json::json;
 use std::cell::RefCell;
@@ -398,6 +400,16 @@ pub fn design_grade(grade_json: &str, station: f64) -> String {
 
 pub fn api_cad_edit(body: &str) -> String {
     api_cad(body)
+}
+
+pub fn api_road_design(body: &str) -> String {
+    api_road(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn road_design(body: &str) -> String {
+    api_road(body)
 }
 
 #[cfg(target_arch = "wasm32")]

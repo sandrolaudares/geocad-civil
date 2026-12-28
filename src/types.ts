@@ -114,6 +114,64 @@ export interface GradePoint {
   z: number;
 }
 
+export interface RoadPi {
+  x: number;
+  y: number;
+  radius: number;
+  lsIn: number;
+  lsOut: number;
+}
+
+export interface RoadPiv {
+  station: number;
+  z: number;
+  lv: number;
+}
+
+export interface RoadAssembly {
+  laneLeft: number;
+  laneRight: number;
+  crown: number;
+  shoulder: number;
+  shoulderSlope: number;
+  cutSlope: number;
+  fillSlope: number;
+  pavement: number;
+  emax: number;
+  designSpeed: number;
+  swell: number;
+  ditchWidth: number;
+  ditchDepth: number;
+}
+
+export interface RoadDesign {
+  pis: RoadPi[];
+  pivs: RoadPiv[];
+  assembly: RoadAssembly;
+}
+
+export function defaultAssembly(): RoadAssembly {
+  return {
+    laneLeft: 3.5,
+    laneRight: 3.5,
+    crown: -0.02,
+    shoulder: 1.5,
+    shoulderSlope: -0.04,
+    cutSlope: 1,
+    fillSlope: 1.5,
+    pavement: 0.4,
+    emax: 0.08,
+    designSpeed: 60,
+    swell: 1.25,
+    ditchWidth: 0.4,
+    ditchDepth: 0.15,
+  };
+}
+
+export function defaultRoad(): RoadDesign {
+  return { pis: [], pivs: [], assembly: defaultAssembly() };
+}
+
 export interface Project {
   name: string;
   crs: string;
@@ -127,6 +185,7 @@ export interface Project {
   alignmentId: string | null;
   grade: GradePoint[];
   corridorId: string | null;
+  road: RoadDesign;
   blocks: BlockDef[];
   xrefs: XrefRef[];
   dimStyle: DimStyle;
@@ -262,6 +321,8 @@ export function defaultLayers(): Layer[] {
     { name: "HACHURA", visible: true, locked: false, color: "#5c6b64", width: 0.8 },
     { name: "BLOCOS", visible: true, locked: false, color: "#14352c", width: 1.2 },
     { name: "XREF", visible: true, locked: true, color: "#6d7f78", width: 1 },
+    { name: "CORREDOR", visible: true, locked: true, color: "#1d4e89", width: 1.4 },
+    { name: "OFFSET", visible: true, locked: true, color: "#9c3b2e", width: 1.6 },
   ];
 }
 
@@ -299,6 +360,7 @@ export function emptyProject(name = "Novo desenho"): Project {
     alignmentId: null,
     grade: [],
     corridorId: null,
+    road: defaultRoad(),
     blocks: [],
     xrefs: [],
     dimStyle: defaultDimStyle(),
@@ -316,6 +378,11 @@ export function normalizeProject(project: Project): Project {
     xrefs: project.xrefs ?? [],
     dimStyle: project.dimStyle ?? defaultDimStyle(),
     sheet: { ...defaultSheet(), ...(project.sheet ?? {}) },
+    road: {
+      pis: project.road?.pis ?? [],
+      pivs: project.road?.pivs ?? [],
+      assembly: { ...defaultAssembly(), ...(project.road?.assembly ?? {}) },
+    },
   };
 }
 

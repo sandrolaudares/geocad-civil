@@ -62,7 +62,13 @@ export class TerrainView {
     this.renderer.setSize(w, h, false);
   }
 
-  show(tin: TinResult, contours: ContourLine[], entities: Entity[], exaggeration: number): void {
+  show(
+    tin: TinResult,
+    contours: ContourLine[],
+    entities: Entity[],
+    exaggeration: number,
+    corridor?: { points: { x: number; y: number; z: number }[]; triangles: [number, number, number][] } | null,
+  ): void {
     this.exaggeration = exaggeration;
     while (this.root.children.length) {
       const child = this.root.children.pop();
@@ -132,6 +138,23 @@ export class TerrainView {
       eg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
       const col = e.layer === "EIXO" ? 0xb86e2a : 0x9c3b2e;
       this.root.add(new THREE.Line(eg, new THREE.LineBasicMaterial({ color: col })));
+    }
+
+    if (corridor?.points.length && corridor.triangles.length) {
+      const cpos: number[] = [];
+      for (const [ia, ib, ic] of corridor.triangles) {
+        for (const idx of [ia, ib, ic]) {
+          const p = corridor.points[idx];
+          if (!p) continue;
+          cpos.push(p.x - cx, (p.z - cz) * exaggeration + 0.35, -(p.y - cy));
+        }
+      }
+      const cg = new THREE.BufferGeometry();
+      cg.setAttribute("position", new THREE.Float32BufferAttribute(cpos, 3));
+      cg.computeVertexNormals();
+      this.root.add(
+        new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: 0xd9a441, side: THREE.DoubleSide })),
+      );
     }
 
     if (!this.camera || !this.controls) return;

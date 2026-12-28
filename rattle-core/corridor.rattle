@@ -1,0 +1,58 @@
+//! GeoCAD Civil — contratos do alinhamento, do greide e do corredor.
+//!
+//! Os predicados abaixo são os mesmos checados pelo motor Rust/WASM
+//! antes de estaquear a diretriz, lançar o greide ou fechar o talude.
+
+#![allow(dead_code)]
+
+/// Raio mínimo de projeto: R >= V² / (127 · (emax + f)), com f = 0,15.
+#[total]
+pub fn min_radius_ok(radius: f64, speed_kmh: f64, emax: f64) -> bool
+    requires { radius == radius && speed_kmh == speed_kmh && emax == emax }
+    ensures { result == true || result == false }
+{
+    let f = 0.15;
+    let rmin = (speed_kmh * speed_kmh) / (127.0 * (emax + f));
+    radius + 1.0e-6 >= rmin
+}
+
+/// Clotoides simétricas ou assimétricas não podem se sobrepor: θs,in + θs,out < Δ.
+#[total]
+pub fn spirals_do_not_overlap(theta_in: f64, theta_out: f64, delta: f64) -> bool
+    requires { theta_in == theta_in && theta_out == theta_out && delta == delta }
+    ensures { result == (theta_in + theta_out < delta.abs()) }
+{
+    theta_in >= 0.0 && theta_out >= 0.0 && theta_in + theta_out < delta.abs()
+}
+
+/// Curva vertical parabólica: Lv > 0, A ≠ 0 e K = Lv / |A| finito e positivo.
+/// A entra em porcentagem, como no critério DNIT de K.
+#[total]
+pub fn parabolic_k_valid(lv: f64, a_percent: f64) -> bool
+    requires { lv == lv && a_percent == a_percent }
+    ensures { result == true || result == false }
+{
+    if lv <= 0.0 || a_percent.abs() < 1.0e-9 {
+        return false;
+    }
+    let k = lv / a_percent.abs();
+    k.is_finite() && k > 0.0
+}
+
+/// Abaulamento e superelevação dentro da faixa de projeto, e talude positivo.
+#[total]
+pub fn cross_slope_valid(crown: f64, emax: f64, cut_slope: f64, fill_slope: f64) -> bool
+    requires { crown == crown && emax == emax && cut_slope == cut_slope && fill_slope == fill_slope }
+    ensures { result == true || result == false }
+{
+    crown.abs() <= 0.2 && emax > 0.0 && emax <= 0.2 && cut_slope > 0.0 && fill_slope > 0.0
+}
+
+/// O offset fecha a seção: o pé de aterro ou a crista de corte fica além da borda.
+#[total]
+pub fn daylight_closes(left_day: f64, left_edge: f64, right_day: f64, right_edge: f64) -> bool
+    requires { left_day == left_day && left_edge == left_edge && right_day == right_day && right_edge == right_edge }
+    ensures { result == (left_day < left_edge && right_day > right_edge) }
+{
+    left_day < left_edge && right_day > right_edge
+}

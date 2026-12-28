@@ -10,6 +10,7 @@ desenho, no perfil ou no volume de terraplenagem.
 | `tin.rattle` | Índices do triângulo dentro do vetor (`a < len && b < len && c < len`), interpolação com `min_z <= z <= max_z`, intervalo de curva positivo, nenhum NaN |
 | `earthwork.rattle` | `cut >= 0` e `fill >= 0`, conservação `net == cut - fill`, funções `#[total]` (terminam e não entram em pânico) |
 | `edit.rattle` | Raio de offset `> 0`, concordância não degenerada, hachura só em polígono fechado, escala ABNT da viewport `> 0` |
+| `corridor.rattle` | Raio mínimo para a velocidade, clotoides sem sobreposição `θs,in + θs,out < Δ`, `K = Lv / \|A\|` válido, abaulamento e fechamento do offset |
 
 ## Por que Rattle
 
