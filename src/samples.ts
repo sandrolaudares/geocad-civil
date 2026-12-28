@@ -1,4 +1,4 @@
-import { defaultLayers, uid, type Entity, type Project, type SurveyPoint, type XY } from "./types";
+import { defaultAssembly, defaultLayers, defaultRoad, uid, type Entity, type Project, type SurveyPoint, type XY } from "./types";
 
 function round(n: number, d = 3): number {
   const p = 10 ** d;
@@ -102,6 +102,7 @@ export function loteamentoSerraVerde(): Project {
     alignmentId: axis.id,
     grade: [],
     corridorId: null,
+    road: defaultRoad(),
     blocks: [],
     xrefs: [],
     dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
@@ -243,6 +244,7 @@ export function trechoMg010(): Project {
     alignmentId: axis.id,
     grade,
     corridorId: corridor.id,
+    road: defaultRoad(),
     blocks: [],
     xrefs: [],
     dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
@@ -256,6 +258,86 @@ export function trechoMg010(): Project {
       date: new Date().toISOString().slice(0, 10),
       responsible: "",
       notes: "",
+      panX: 0,
+      panY: 0,
+    },
+  };
+}
+
+function parkZ(x: number, y: number, x0: number, y0: number): number {
+  const dx = x - x0;
+  const dy = y - y0;
+  return 818 + 0.01 * dx + 1.8 * Math.sin(dx / 78) + 1.1 * Math.cos(dy / 62) - 0.003 * dy;
+}
+
+export function estradaDoParque(): Project {
+  const x0 = 612480;
+  const y0 = 7798680;
+  const p0 = { x: x0, y: y0 + 60 };
+  const p1 = { x: x0 + 190, y: y0 + 60 };
+  const p2 = { x: p1.x + 170 * Math.cos((30 * Math.PI) / 180), y: p1.y + 170 * Math.sin((30 * Math.PI) / 180) };
+  const p3 = { x: p2.x + 250 * Math.cos((70 * Math.PI) / 180), y: p2.y + 250 * Math.sin((70 * Math.PI) / 180) };
+  const points: SurveyPoint[] = [];
+  let n = 1;
+  for (let i = 0; i < 28; i++) {
+    for (let j = 0; j < 24; j++) {
+      const x = x0 - 40 + i * 20;
+      const y = y0 - 20 + j * 20;
+      points.push({
+        id: `EP-${String(n).padStart(3, "0")}`,
+        x: round(x),
+        y: round(y),
+        z: round(parkZ(x, y, x0, y0), 3),
+        desc: "MDT",
+      });
+      n++;
+    }
+  }
+  const pis = [
+    { x: round(p0.x), y: round(p0.y), radius: 0, lsIn: 0, lsOut: 0 },
+    { x: round(p1.x), y: round(p1.y), radius: 200, lsIn: 0, lsOut: 0 },
+    { x: round(p2.x), y: round(p2.y), radius: 160, lsIn: 40, lsOut: 40 },
+    { x: round(p3.x), y: round(p3.y), radius: 0, lsIn: 0, lsOut: 0 },
+  ];
+  const zAt = (x: number, y: number) => parkZ(x, y, x0, y0);
+  return {
+    name: "Rodovia Vicinal — Estrada do Parque (600 m)",
+    crs: "EPSG:31983",
+    layers: defaultLayers(),
+    entities: [
+      line("EIXO", pis.map((p) => ({ x: p.x, y: p.y })), "Eixo pelos PIs"),
+    ],
+    points,
+    stationStep: 20,
+    contourInterval: 1,
+    plateauZ: null,
+    plateauId: null,
+    alignmentId: null,
+    grade: [],
+    corridorId: null,
+    road: {
+      pis,
+      pivs: [
+        { station: 0, z: round(zAt(p0.x, p0.y) + 0.6, 3), lv: 0 },
+        { station: 180, z: round(zAt(p1.x, p1.y) + 1.4, 3), lv: 80 },
+        { station: 380, z: round(zAt(p2.x, p2.y) - 0.4, 3), lv: 70 },
+        { station: 560, z: round(zAt(p3.x, p3.y) + 0.5, 3), lv: 0 },
+      ],
+      assembly: defaultAssembly(),
+    },
+    blocks: [],
+    xrefs: [],
+    dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
+    sheet: {
+      size: "A3",
+      landscape: true,
+      scale: 1000,
+      institution: "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+      projectName: "Rodovia Vicinal — Estrada do Parque",
+      sheetName: "01",
+      date: new Date().toISOString().slice(0, 10),
+      responsible: "",
+      notes: "Notas de serviço de terraplenagem na prancha complementar.",
       panX: 0,
       panY: 0,
     },

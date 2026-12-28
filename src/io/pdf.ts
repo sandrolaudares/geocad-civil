@@ -83,16 +83,29 @@ function latin1Bytes(text: string): Uint8Array {
 }
 
 export function buildPdf(page: PdfPage): Uint8Array {
-  const w = page.widthMm * MM_TO_PT;
-  const h = page.heightMm * MM_TO_PT;
-  const stream = page.commands.join("\n");
+  return buildPdfPages([page]);
+}
+
+export function buildPdfPages(pages: PdfPage[]): Uint8Array {
+  if (!pages.length) throw new Error("PDF sem páginas");
+  const fontId = 3 + pages.length * 2;
+  const kids = pages.map((_, i) => `${3 + i * 2} 0 R`).join(" ");
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w.toFixed(3)} ${h.toFixed(3)}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`,
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`,
   ];
+  for (const page of pages) {
+    const w = page.widthMm * MM_TO_PT;
+    const h = page.heightMm * MM_TO_PT;
+    const stream = page.commands.join("\n");
+    const pageId = objects.length + 1;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w.toFixed(3)} ${h.toFixed(3)}] /Contents ${pageId + 1} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>`,
+    );
+    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  }
+  objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  void fontId;
   let body = "%PDF-1.4\n";
   const offsets = [0];
   objects.forEach((obj, i) => {

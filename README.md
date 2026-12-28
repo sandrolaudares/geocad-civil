@@ -15,12 +15,13 @@ O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para We
 - Topografia: importação de pontos XYZ e CSV, malha TIN por triangulação de Delaunay e consulta de cota no terreno.
 - Curvas de nível, com intervalo configurável, curvas mestras e intermediárias.
 - Alinhamento e perfil longitudinal, com estaqueamento e greide de projeto.
+- Projeto viário: alinhamento por PIs, curvas circulares e clotoides, estaqueamento DNIT, greide com curvas verticais parabólicas, seção-tipo, superelevação, corredor 3D, seções transversais, notas de serviço e diagrama de Bruckner.
 - Volumes de corte e aterro.
 - Visão 3D do terreno, com órbita, zoom e exagero vertical.
 - Importação de GeoJSON, DXF, CSV e DWG. Exportação de GeoJSON, DXF, DWG, PDF da prancha e pacote para QGIS.
 - A leitura e a gravação de DWG usam a biblioteca MIT `acad-ts`, no próprio navegador. O DXF de intercâmbio com AutoCAD e Civil 3D também sai em R2010/R2018.
 
-Dois projetos de exemplo acompanham o aplicativo: Loteamento Serra Verde e Trecho Rodoviário MG-010.
+Três projetos de exemplo acompanham o aplicativo: Loteamento Serra Verde, Trecho Rodoviário MG-010 e Rodovia Vicinal — Estrada do Parque (600 m).
 
 ## Desenvolvimento local
 

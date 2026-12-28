@@ -39,6 +39,7 @@
         <div class="top-actions">
           <button type="button" data-sample="serra">Loteamento Serra Verde</button>
           <button type="button" data-sample="mg">Trecho MG-010</button>
+          <button type="button" data-sample="parque">Estrada do Parque</button>
           <label class="file-btn">
             Importar
             <input id="file-import" type="file" accept=".geojson,.json,.dxf,.dwg,.csv,.txt" hidden />
@@ -53,7 +54,8 @@
         <button type="button" data-step="1" class="active"><b>1</b> Desenho CAD 2D</button>
         <button type="button" data-step="2"><b>2</b> Topografia &amp; TIN</button>
         <button type="button" data-step="3"><b>3</b> Curvas de Nível</button>
-        <button type="button" data-step="4"><b>4</b> Alinhamento &amp; Perfil</button>
+          <button type="button" data-step="4"><b>4</b> Alinhamento &amp; Perfil</button>
+          <button type="button" data-step="8"><b>8</b> Projeto viário</button>
         <button type="button" data-step="5"><b>5</b> Corte e Aterro</button>
         <button type="button" data-step="6"><b>6</b> Visão 3D</button>
         <button type="button" data-step="7"><b>7</b> QGIS / DXF</button>
@@ -103,6 +105,41 @@
             <p class="hint">Clique no gráfico para incluir um ponto do greide. Arraste um ponto para ajustar a cota.</p>
             <div id="profile-table" class="table-wrap"></div>
           </section>
+          <section id="road-panel" class="profile road-panel" hidden>
+            <div class="profile-head">
+              <strong>Projeto viário</strong>
+              <div class="tabs" id="road-tabs">
+                <button type="button" data-road-tab="perfil" class="active">Perfil e greide</button>
+                <button type="button" data-road-tab="secao">Seção transversal</button>
+                <button type="button" data-road-tab="super">Superelevação</button>
+                <button type="button" data-road-tab="bruckner">Bruckner</button>
+                <button type="button" data-road-tab="notas">Notas de serviço</button>
+              </div>
+            </div>
+            <div data-road-view="perfil">
+              <canvas id="road-profile"></canvas>
+              <div id="vertical-table" class="table-wrap"></div>
+            </div>
+            <div data-road-view="secao" hidden>
+              <div class="profile-head">
+                <button type="button" id="btn-section-prev">Estaca anterior</button>
+                <button type="button" id="btn-section-next">Próxima estaca</button>
+                <span id="section-label"></span>
+              </div>
+              <canvas id="road-section"></canvas>
+            </div>
+            <div data-road-view="super" hidden>
+              <canvas id="road-super"></canvas>
+              <p class="hint">Superelevação ao longo do estaqueamento, com transição linear na clotoide ou na tangente.</p>
+            </div>
+            <div data-road-view="bruckner" hidden>
+              <canvas id="road-bruckner"></canvas>
+              <div id="volume-table" class="table-wrap"></div>
+            </div>
+            <div data-road-view="notas" hidden>
+              <div id="notes-table" class="table-wrap"></div>
+            </div>
+          </section>
           <p id="step-hint" class="step-hint">Desenhe com as ferramentas ou carregue um projeto de exemplo.</p>
         </main>
 
@@ -114,6 +151,41 @@
               <input id="layer-name" placeholder="Nova camada" />
               <button type="submit">Criar</button>
             </form>
+          </section>
+
+          <section id="panel-road">
+            <h2>Alinhamentos horizontais</h2>
+            <div class="stack">
+              <button type="button" id="btn-road-pi">Marcar PI no mapa</button>
+              <button type="button" id="btn-road-pi-add">Incluir PI na tabela</button>
+              <button type="button" id="btn-piv-add">Incluir PIV</button>
+              <button type="button" id="btn-road-calc">Calcular alinhamento e corredor</button>
+              <button type="button" id="btn-curve-csv">Tabela de curvas CSV</button>
+              <button type="button" id="btn-curve-pdf">Tabela de curvas PDF</button>
+              <button type="button" id="btn-curve-dxf">Tabela de curvas DXF</button>
+              <button type="button" id="btn-axis-geojson">Eixo GeoJSON</button>
+              <button type="button" id="btn-notes-csv">Notas de serviço CSV</button>
+            </div>
+            <div id="pi-table" class="table-wrap"></div>
+            <h2>Greide e PIVs</h2>
+            <div id="piv-table" class="table-wrap"></div>
+            <h2>Seção-tipo</h2>
+            <div class="stack road-assembly">
+              <label>Faixa esquerda <input id="asm-lane-l" type="number" step="0.05" value="3.5" /> m</label>
+              <label>Faixa direita <input id="asm-lane-r" type="number" step="0.05" value="3.5" /> m</label>
+              <label>Abaulamento <input id="asm-crown" type="number" step="0.1" value="-2" /> %</label>
+              <label>Acostamento <input id="asm-shoulder" type="number" step="0.05" value="1.5" /> m</label>
+              <label>Declividade do acostamento <input id="asm-sh-slope" type="number" step="0.1" value="-4" /> %</label>
+              <label>Sarjeta largura <input id="asm-ditch-w" type="number" step="0.05" value="0.4" /> m</label>
+              <label>Sarjeta profundidade <input id="asm-ditch-d" type="number" step="0.01" value="0.15" /> m</label>
+              <label>Talude de corte 1:<input id="asm-cut" type="number" step="0.1" value="1" /></label>
+              <label>Talude de aterro 1:<input id="asm-fill" type="number" step="0.1" value="1.5" /></label>
+              <label>Espessura do pavimento <input id="asm-pave" type="number" step="0.01" value="0.4" /> m</label>
+              <label>emax <input id="asm-emax" type="number" step="0.1" value="8" /> %</label>
+              <label>Velocidade <input id="asm-speed" type="number" step="1" value="60" /> km/h</label>
+              <label>Empolamento <input id="asm-swell" type="number" step="0.01" value="1.25" /></label>
+            </div>
+            <div id="curve-table" class="table-wrap"></div>
           </section>
 
           <section id="panel-civil">
@@ -275,6 +347,10 @@
             <strong>Trecho Rodoviário MG-010</strong>
             <span>Faixa levantada, eixo com curvas e greide de projeto.</span>
           </button>
+          <button type="button" data-sample="parque">
+            <strong>Rodovia Vicinal — Estrada do Parque (600 m)</strong>
+            <span>TIN, curva circular, clotoides, greide parabólico e corredor 3D.</span>
+          </button>
         </div>
         <button type="button" id="btn-blank" class="ghost">Começar um desenho em branco</button>
       </div>
@@ -292,6 +368,7 @@
           <button type="button" data-file="tin">tin.rattle</button>
           <button type="button" data-file="earthwork">earthwork.rattle</button>
           <button type="button" data-file="edit">edit.rattle</button>
+          <button type="button" data-file="corridor">corridor.rattle</button>
         </div>
         <pre id="rattle-code"></pre>
       </div>
