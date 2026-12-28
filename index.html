@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GeoCAD Civil — CAD e Civil no navegador</title>
+    <meta
+      name="description"
+      content="GeoCAD Civil: desenho CAD 2D, topografia, curvas de nível, perfil e terraplenagem, com exportação para QGIS e DXF."
+    />
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var path = location.pathname;
+        if (path.length > 1 && path.charAt(path.length - 1) !== "/" && !/\.[a-z0-9]+$/i.test(path)) {
+          location.replace(path + "/" + location.search + location.hash);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <div class="brand">
+          <span class="mark" aria-hidden="true"></span>
+          <div>
+            <strong>GeoCAD Civil</strong>
+            <span>CAD + Civil no navegador, integrado ao QGIS</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button type="button" data-sample="serra">Loteamento Serra Verde</button>
+          <button type="button" data-sample="mg">Trecho MG-010</button>
+          <label class="file-btn">
+            Importar
+            <input id="file-import" type="file" accept=".geojson,.json,.dxf,.csv,.txt" hidden />
+          </label>
+          <button type="button" id="btn-rattle">Núcleo Rattle</button>
+          <span id="engine-badge" class="badge">Motor…</span>
+        </div>
+      </header>
+
+      <nav class="steps" id="steps" aria-label="Fluxo de trabalho">
+        <button type="button" data-step="1" class="active"><b>1</b> Desenho CAD 2D</button>
+        <button type="button" data-step="2"><b>2</b> Topografia &amp; TIN</button>
+        <button type="button" data-step="3"><b>3</b> Curvas de Nível</button>
+        <button type="button" data-step="4"><b>4</b> Alinhamento &amp; Perfil</button>
+        <button type="button" data-step="5"><b>5</b> Corte e Aterro</button>
+        <button type="button" data-step="6"><b>6</b> Visão 3D</button>
+        <button type="button" data-step="7"><b>7</b> QGIS / DXF</button>
+      </nav>
+
+      <div class="workspace">
+        <aside class="tools" id="tools">
+          <button type="button" data-tool="select" class="active" title="Selecionar">Sel</button>
+          <button type="button" data-tool="line" title="Linha (L)">L</button>
+          <button type="button" data-tool="polyline" title="Polilinha (PL)">PL</button>
+          <button type="button" data-tool="polygon" title="Polígono (POL)">POL</button>
+          <button type="button" data-tool="rect" title="Retângulo (R)">R</button>
+          <button type="button" data-tool="circle" title="Círculo (C)">C</button>
+          <button type="button" data-tool="point" title="Ponto (PT)">PT</button>
+          <button type="button" data-tool="offset" title="Offset (O)">O</button>
+          <button type="button" data-tool="measure" title="Medir (M)">M</button>
+          <button type="button" data-tool="pan" title="Mover vista">Pan</button>
+          <button type="button" id="btn-delete" title="Apagar (DEL)">DEL</button>
+          <button type="button" id="btn-undo" title="Desfazer">↶</button>
+          <button type="button" id="btn-redo" title="Refazer">↷</button>
+          <button type="button" id="btn-fit" title="Enquadrar">Fit</button>
+        </aside>
+
+        <main class="stage">
+          <canvas id="cad"></canvas>
+          <div id="view3d" hidden></div>
+          <section id="profile-panel" class="profile" hidden>
+            <div class="profile-head">
+              <strong>Perfil longitudinal</strong>
+              <label>Passo <input id="station-step" type="number" min="1" step="1" value="20" /> m</label>
+              <button type="button" id="btn-profile">Gerar perfil</button>
+              <button type="button" id="btn-grade-reset">Greide pelos extremos</button>
+            </div>
+            <canvas id="profile-canvas"></canvas>
+            <p class="hint">Clique no gráfico para incluir um ponto do greide. Arraste um ponto para ajustar a cota.</p>
+            <div id="profile-table" class="table-wrap"></div>
+          </section>
+          <p id="step-hint" class="step-hint">Desenhe com as ferramentas ou carregue um projeto de exemplo.</p>
+        </main>
+
+        <aside class="side">
+          <section>
+            <h2>Camadas</h2>
+            <div id="layers"></div>
+            <form id="layer-form" class="row">
+              <input id="layer-name" placeholder="Nova camada" />
+              <button type="submit">Criar</button>
+            </form>
+          </section>
+
+          <section id="panel-civil">
+            <h2>Civil</h2>
+            <div class="stack">
+              <button type="button" id="btn-tin">Gerar malha TIN</button>
+              <label>Intervalo das curvas
+                <select id="contour-interval">
+                  <option value="0.5">0,5 m</option>
+                  <option value="1" selected>1 m</option>
+                  <option value="2">2 m</option>
+                  <option value="5">5 m</option>
+                </select>
+              </label>
+              <button type="button" id="btn-contours">Gerar curvas de nível</button>
+              <label>Cota do platô Z
+                <input id="plateau-z" type="number" step="0.01" />
+              </label>
+              <button type="button" id="btn-earth">Calcular corte e aterro</button>
+              <button type="button" id="btn-earth-grade">Usar greide do eixo</button>
+              <label>Exagero vertical 3D
+                <input id="exaggeration" type="range" min="1" max="20" value="6" />
+              </label>
+            </div>
+            <div id="civil-stats" class="stats"></div>
+          </section>
+
+          <section>
+            <h2>Pontos topográficos</h2>
+            <div id="points-table" class="table-wrap"></div>
+          </section>
+
+          <section>
+            <h2>Memorial do polígono</h2>
+            <div id="memorial"></div>
+          </section>
+
+          <section id="panel-export">
+            <h2>Exportar</h2>
+            <div class="stack">
+              <label>SRC da exportação
+                <select id="export-crs"></select>
+              </label>
+              <button type="button" id="btn-geojson">GeoJSON</button>
+              <button type="button" id="btn-dxf">DXF (AutoCAD / QGIS)</button>
+              <button type="button" id="btn-qgis">Pacote QGIS (.zip)</button>
+              <button type="button" id="btn-csv">CSV dos pontos</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <footer class="status">
+        <label><input id="toggle-osnap" type="checkbox" checked /> OSNAP</label>
+        <label><input id="toggle-ortho" type="checkbox" /> Ortho</label>
+        <label><input id="toggle-grid" type="checkbox" checked /> Grade</label>
+        <label>Cota Z <input id="point-z" type="number" step="0.001" value="0" /></label>
+        <label>Offset <input id="offset-dist" type="number" step="0.01" value="2" /> m</label>
+        <label>SRC
+          <select id="crs"></select>
+        </label>
+        <span id="coords">X — &nbsp; Y — &nbsp; Z —</span>
+        <form id="cmd-form">
+          <input id="cmd" autocomplete="off" spellcheck="false" placeholder="Comando: L, PL, 12.5, 12.5&lt;45, x,y" />
+        </form>
+      </footer>
+    </div>
+
+    <div id="welcome" class="modal">
+      <div class="card welcome-card">
+        <p class="eyebrow">Aberto no navegador, sem instalação</p>
+        <h1>GeoCAD Civil</h1>
+        <p>Desenho CAD, terreno, curvas de nível, perfil e volumes — com ida e volta para o QGIS.</p>
+        <div class="welcome-grid">
+          <button type="button" data-sample="serra">
+            <strong>Loteamento Serra Verde</strong>
+            <span>Pontos, lotes, eixo da via e platô em terreno ondulado.</span>
+          </button>
+          <button type="button" data-sample="mg">
+            <strong>Trecho Rodoviário MG-010</strong>
+            <span>Faixa levantada, eixo com curvas e greide de projeto.</span>
+          </button>
+        </div>
+        <button type="button" id="btn-blank" class="ghost">Começar um desenho em branco</button>
+      </div>
+    </div>
+
+    <div id="rattle-modal" class="modal" hidden>
+      <div class="card rattle-card">
+        <header>
+          <h2>Núcleo Rattle (Contratos Formais)</h2>
+          <button type="button" id="btn-rattle-close">Fechar</button>
+        </header>
+        <div id="rattle-badges" class="badges"></div>
+        <div class="tabs" id="rattle-tabs">
+          <button type="button" data-file="geometry" class="active">geometry.rattle</button>
+          <button type="button" data-file="tin">tin.rattle</button>
+          <button type="button" data-file="earthwork">earthwork.rattle</button>
+        </div>
+        <pre id="rattle-code"></pre>
+      </div>
+    </div>
+
+    <div id="toast" hidden></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

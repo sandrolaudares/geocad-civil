@@ -1,0 +1,98 @@
+//! GeoCAD Civil — contratos de terraplenagem (corte e aterro).
+//!
+//! Convenção: corte é volume em que o terreno está acima do projeto
+//! (material a remover). Aterro é o volume em que o terreno está abaixo
+//! (material a acrescentar). Os dois volumes são não negativos e o saldo
+//! líquido conserva a diferença: `net == cut - fill`.
+
+pub struct Volume {
+    pub cut: f64,
+    pub fill: f64,
+    pub net: f64,
+}
+
+/// Prisma de uma célula: `delta = z_terreno - z_projeto`.
+/// `delta >= 0` soma em corte; `delta < 0` soma em aterro.
+#[total]
+pub fn cell_volume(delta: f64, area: f64) -> Volume
+    requires { delta == delta && area == area && area > 0.0 }
+    ensures { result.cut >= 0.0 && result.fill >= 0.0 && result.cut == result.cut && result.fill == result.fill }
+{
+    if delta >= 0.0 {
+        Volume {
+            cut: delta * area,
+            fill: 0.0,
+            net: delta * area,
+        }
+    } else {
+        Volume {
+            cut: 0.0,
+            fill: -delta * area,
+            net: delta * area,
+        }
+    }
+}
+
+/// Acumula um prisma no total. Corte e aterro só podem crescer.
+#[total]
+pub fn accumulate(total: Volume, piece: Volume) -> Volume
+    requires {
+        total.cut >= 0.0
+            && total.fill >= 0.0
+            && piece.cut >= 0.0
+            && piece.fill >= 0.0
+            && total.net == total.cut - total.fill
+            && piece.net == piece.cut - piece.fill
+    }
+    ensures {
+        result.cut >= 0.0
+            && result.fill >= 0.0
+            && result.net == result.cut - result.fill
+    }
+{
+    let cut = total.cut + piece.cut;
+    let fill = total.fill + piece.fill;
+    Volume {
+        cut,
+        fill,
+        net: cut - fill,
+    }
+}
+
+/// Fecha o balanço. `#[total]` exige término e ausência de pânico:
+/// a soma percorre um número finito de células.
+#[total]
+pub fn close_balance(cut: f64, fill: f64) -> Volume
+    requires { cut >= 0.0 && fill >= 0.0 && cut == cut && fill == fill }
+    ensures {
+        result.cut >= 0.0
+            && result.fill >= 0.0
+            && result.net == result.cut - result.fill
+            && result.net == cut - fill
+    }
+{
+    Volume {
+        cut,
+        fill,
+        net: cut - fill,
+    }
+}
+
+/// Profundidade de corte ou aterro numa estaca do perfil.
+/// Positivo = corte; negativo = aterro. Sempre finito.
+#[total]
+pub fn station_depth(terrain_z: f64, design_z: f64) -> f64
+    requires { terrain_z == terrain_z && design_z == design_z }
+    ensures { result == result && result == terrain_z - design_z }
+{
+    terrain_z - design_z
+}
+
+/// O saldo informado ao usuário tem de ser exatamente corte menos aterro.
+#[total]
+pub fn conservation_holds(cut: f64, fill: f64, net: f64) -> bool
+    requires { cut >= 0.0 && fill >= 0.0 }
+    ensures { result == (net == cut - fill) }
+{
+    net == cut - fill
+}

@@ -1,0 +1,184 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { hypsometric } from "./format";
+import type { ContourLine, Entity, TinResult } from "./types";
+
+export class TerrainView {
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene = new THREE.Scene();
+  private camera: THREE.PerspectiveCamera | null = null;
+  private controls: OrbitControls | null = null;
+  private root = new THREE.Group();
+  private frame = 0;
+  private running = false;
+  private ready = false;
+  exaggeration = 6;
+
+  constructor(private host: HTMLElement) {}
+
+  private ensure(): boolean {
+    if (this.ready && this.renderer && this.camera && this.controls) return true;
+    try {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setClearColor("#dfe8e2", 1);
+      this.host.appendChild(renderer.domElement);
+      const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200000);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      this.scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+      const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+      sun.position.set(0.4, 1, 0.6);
+      this.scene.add(sun);
+      this.scene.add(this.root);
+      this.renderer = renderer;
+      this.camera = camera;
+      this.controls = controls;
+      this.ready = true;
+      return true;
+    } catch {
+      this.host.innerHTML = `<p class="hint" style="padding:16px">A visão 3D precisa de WebGL neste navegador.</p>`;
+      return false;
+    }
+  }
+
+  setVisible(on: boolean): void {
+    this.host.hidden = !on;
+    if (on) {
+      if (!this.ensure()) return;
+      this.resize();
+      this.start();
+    } else {
+      this.stop();
+    }
+  }
+
+  resize(): void {
+    if (!this.renderer || !this.camera) return;
+    const w = Math.max(1, this.host.clientWidth);
+    const h = Math.max(1, this.host.clientHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
+  }
+
+  show(tin: TinResult, contours: ContourLine[], entities: Entity[], exaggeration: number): void {
+    this.exaggeration = exaggeration;
+    while (this.root.children.length) {
+      const child = this.root.children.pop();
+      if (!child) break;
+      this.dispose(child);
+    }
+    if (!tin.points.length) return;
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (const p of tin.points) {
+      cx += p.x;
+      cy += p.y;
+      cz += p.z;
+    }
+    cx /= tin.points.length;
+    cy /= tin.points.length;
+    cz /= tin.points.length;
+
+    const positions: number[] = [];
+    const colors: number[] = [];
+    const span = Math.max(1e-6, tin.maxZ - tin.minZ);
+    const color = new THREE.Color();
+    for (const [ia, ib, ic] of tin.triangles) {
+      for (const idx of [ia, ib, ic]) {
+        const p = tin.points[idx];
+        positions.push(p.x - cx, (p.z - cz) * exaggeration, -(p.y - cy));
+        color.set(hypsometric((p.z - tin.minZ) / span));
+        colors.push(color.r, color.g, color.b);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    );
+    this.root.add(mesh);
+
+    const linePos: number[] = [];
+    for (const c of contours) {
+      for (let i = 0; i < c.points.length - 1; i++) {
+        const a = c.points[i];
+        const b = c.points[i + 1];
+        linePos.push(a.x - cx, (c.elevation - cz) * exaggeration + 0.15, -(a.y - cy));
+        linePos.push(b.x - cx, (c.elevation - cz) * exaggeration + 0.15, -(b.y - cy));
+      }
+    }
+    if (linePos.length) {
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute("position", new THREE.Float32BufferAttribute(linePos, 3));
+      this.root.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x6d3f16 })));
+    }
+
+    for (const e of entities) {
+      if (e.layer !== "EIXO" && e.layer !== "PLATO" && e.kind !== "polygon") continue;
+      if (e.pts.length < 2) continue;
+      const pts: number[] = [];
+      const ring = e.kind === "polygon" ? [...e.pts, e.pts[0]] : e.pts;
+      for (const p of ring) {
+        const z = sampleZ(tin, p.x, p.y) ?? cz;
+        pts.push(p.x - cx, (z - cz) * exaggeration + 0.4, -(p.y - cy));
+      }
+      const eg = new THREE.BufferGeometry();
+      eg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+      const col = e.layer === "EIXO" ? 0xb86e2a : 0x9c3b2e;
+      this.root.add(new THREE.Line(eg, new THREE.LineBasicMaterial({ color: col })));
+    }
+
+    if (!this.camera || !this.controls) return;
+    const box = new THREE.Box3().setFromObject(this.root);
+    const size = box.getSize(new THREE.Vector3()).length() || 100;
+    this.camera.position.set(size * 0.45, size * 0.38, size * 0.55);
+    this.controls.target.set(0, 0, 0);
+    this.controls.update();
+  }
+
+  private start(): void {
+    if (this.running || !this.renderer || !this.camera || !this.controls) return;
+    this.running = true;
+    const tick = () => {
+      if (!this.running || !this.renderer || !this.camera || !this.controls) return;
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+      this.frame = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  private stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.frame);
+  }
+
+  private dispose(obj: THREE.Object3D): void {
+    obj.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const mat = mesh.material;
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else if (mat) mat.dispose();
+    });
+  }
+}
+
+function sampleZ(tin: TinResult, x: number, y: number): number | null {
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const p of tin.points) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = p.z;
+    }
+  }
+  return best;
+}

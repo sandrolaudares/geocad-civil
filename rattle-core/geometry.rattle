@@ -1,0 +1,118 @@
+//! GeoCAD Civil — contratos de geometria plana.
+//!
+//! Notação desta pasta: a da aula introdutória (Prof. Sandro Laudares),
+//! com `requires` / `ensures`, `#[total]` e a proibição de NaN silencioso.
+//! No compilador Rattle de pesquisa, as cláusulas são proposições AnTT
+//! (`≡` igualdade, `×` conjunção) e o arquivo nativo se chama `.rt`.
+//! Os predicados abaixo são os mesmos checados em tempo de execução
+//! pelo motor Rust/WASM (`rust-engine/`) e pelo fallback TypeScript.
+
+#![allow(dead_code)]
+
+/// Coordenada de projeto. Em Rattle pleno, `f64` não pode ser NaN:
+/// aritmética de ponto flutuante exige prova de que o resultado é finito.
+/// `MaybeNan<f64>` seria o opt-in explícito — e não é usado neste núcleo.
+pub struct Coord {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+pub struct Vertex {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Toda coordenada que entra no desenho precisa ser finita.
+#[total]
+pub fn coord_is_finite(c: Coord) -> bool
+    ensures { result == (c.x == c.x && c.y == c.y && c.z == c.z) }
+{
+    c.x.is_finite() && c.y.is_finite() && c.z.is_finite()
+}
+
+/// Distância euclidiana. O contrato proíbe comprimento negativo e NaN.
+#[total]
+pub fn distance(a: Vertex, b: Vertex) -> f64
+    requires { coord_xy_finite(a) && coord_xy_finite(b) }
+    ensures { result >= 0.0 && result == result }
+{
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// Azimute a partir do norte, sentido horário, em graus.
+/// `0.0 <= result < 360.0`.
+#[total]
+pub fn azimuth_deg(a: Vertex, b: Vertex) -> f64
+    requires {
+        coord_xy_finite(a)
+            && coord_xy_finite(b)
+            && (a.x != b.x || a.y != b.y)
+    }
+    ensures { result >= 0.0 && result < 360.0 && result == result }
+{
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    let mut az = dx.atan2(dy).to_degrees();
+    if az < 0.0 {
+        az += 360.0;
+    }
+    if az >= 360.0 {
+        az = 0.0;
+    }
+    az
+}
+
+/// Área pelo cadarço. O sinal da orientação é descartado:
+/// a área devolvida é sempre `>= 0`.
+#[total]
+pub fn shoelace_area(ring: &[Vertex]) -> f64
+    requires { ring.len() >= 3 }
+    ensures { result >= 0.0 && result == result }
+{
+    let mut sum = 0.0;
+    let n = ring.len();
+    let mut i = 0;
+    while i < n {
+        let j = if i + 1 == n { 0 } else { i + 1 };
+        sum += ring[i].x * ring[j].y - ring[j].x * ring[i].y;
+        i += 1;
+    }
+    (sum * 0.5).abs()
+}
+
+/// Perímetro de um anel fechado. Cada lado tem comprimento `>= 0`.
+#[total]
+pub fn perimeter(ring: &[Vertex]) -> f64
+    requires { ring.len() >= 3 }
+    ensures { result >= 0.0 && result == result }
+{
+    let mut total = 0.0;
+    let n = ring.len();
+    let mut i = 0;
+    while i < n {
+        let j = if i + 1 == n { 0 } else { i + 1 };
+        total += distance(ring[i], ring[j]);
+        i += 1;
+    }
+    total
+}
+
+/// Triângulo não degenerado: três vértices distintos e área positiva.
+#[total]
+pub fn triangle_non_degenerate(a: Vertex, b: Vertex, c: Vertex) -> bool
+    requires { coord_xy_finite(a) && coord_xy_finite(b) && coord_xy_finite(c) }
+    ensures { result == true || result == false }
+{
+    let area2 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    area2.abs() > 1.0e-8
+}
+
+/// Predicado auxiliar usado nas pré-condições. Não é executado nas cláusulas
+/// do compilador Rattle (lá o vocabulário vive em `specs/`); aqui documenta
+/// a mesma regra que o runtime recusa se falhar.
+pub fn coord_xy_finite(v: Vertex) -> bool {
+    v.x.is_finite() && v.y.is_finite()
+}

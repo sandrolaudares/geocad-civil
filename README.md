@@ -1,0 +1,58 @@
+# GeoCAD Civil
+
+GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. O aplicativo roda no navegador, em português, sem instalação.
+
+Aplicativo publicado: [https://crossgeo.com.br/geocad/](https://crossgeo.com.br/geocad/)
+
+O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para WebAssembly. Os contratos formais, inspirados em Rattle, ficam em `rattle-core/` e são conferidos em tempo de execução a cada cálculo. Se o módulo WebAssembly não iniciar, um motor TypeScript de reserva assume o cálculo.
+
+## Recursos
+
+- CAD 2D: linha, polilinha, polígono, retângulo, círculo, ponto com cota, mover, offset, medida, OSNAP e Ortho.
+- Topografia: importação de pontos XYZ e CSV, malha TIN por triangulação de Delaunay e consulta de cota no terreno.
+- Curvas de nível, com intervalo configurável, curvas mestras e intermediárias.
+- Alinhamento e perfil longitudinal, com estaqueamento e greide de projeto.
+- Volumes de corte e aterro.
+- Visão 3D do terreno, com órbita, zoom e exagero vertical.
+- Importação e exportação de GeoJSON, DXF e CSV, e pacote para QGIS.
+
+Dois projetos de exemplo acompanham o aplicativo: Loteamento Serra Verde e Trecho Rodoviário MG-010.
+
+## Desenvolvimento local
+
+É preciso ter Node.js 20 ou superior, Rust estável, o alvo `wasm32-unknown-unknown` e o `wasm-pack`.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack
+npm install
+npm run dev
+```
+
+`npm run dev` e `npm run build` recompilam o motor Rust com `wasm-pack` e em seguida iniciam o Vite.
+
+Para testar o motor e gerar o pacote de produção:
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+O build fica em `dist/` e usa caminhos relativos. O mesmo pacote funciona na raiz do site e em um subcaminho, desde que a URL termine com barra, como em `https://crossgeo.com.br/geocad/`.
+
+## Licença
+
+Este projeto é distribuído sob a licença MIT. O texto completo está no arquivo [LICENSE](LICENSE).
+
+---
+
+## English overview
+
+GeoCAD Civil is an open-source web CAD and civil engineering tool integrated with QGIS. It runs entirely in the browser. Geometry and earthwork calculations come from a Rust engine compiled to WebAssembly, with formal contracts inspired by Rattle.
+
+Main features: 2D CAD, Delaunay TIN, contours, longitudinal profile, cut and fill earthwork, a 3D terrain viewer, and import and export of QGIS, GeoJSON, DXF and CSV.
+
+Live app: [https://crossgeo.com.br/geocad/](https://crossgeo.com.br/geocad/)
+
+License: MIT. See [LICENSE](LICENSE).
