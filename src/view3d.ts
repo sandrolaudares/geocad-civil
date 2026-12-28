@@ -68,6 +68,12 @@ export class TerrainView {
     entities: Entity[],
     exaggeration: number,
     corridor?: { points: { x: number; y: number; z: number }[]; triangles: [number, number, number][] } | null,
+    graded?: {
+      mesh: { points: { x: number; y: number; z: number }[]; triangles: [number, number, number][] };
+      daylight?: { x: number; y: number }[];
+      benches?: { x: number; y: number }[][];
+      elevation?: number;
+    } | null,
   ): void {
     this.exaggeration = exaggeration;
     while (this.root.children.length) {
@@ -92,7 +98,16 @@ export class TerrainView {
     const colors: number[] = [];
     const span = Math.max(1e-6, tin.maxZ - tin.minZ);
     const color = new THREE.Color();
+    const daylight = graded?.daylight ?? [];
     for (const [ia, ib, ic] of tin.triangles) {
+      const a = tin.points[ia];
+      const b = tin.points[ib];
+      const c = tin.points[ic];
+      if (daylight.length >= 3 && a && b && c) {
+        const mx = (a.x + b.x + c.x) / 3;
+        const my = (a.y + b.y + c.y) / 3;
+        if (insideRing(mx, my, daylight)) continue;
+      }
       for (const idx of [ia, ib, ic]) {
         const p = tin.points[idx];
         positions.push(p.x - cx, (p.z - cz) * exaggeration, -(p.y - cy));
@@ -157,11 +172,52 @@ export class TerrainView {
       );
     }
 
+    let gradedMesh: THREE.Mesh | null = null;
+    if (graded?.mesh.points.length && graded.mesh.triangles.length) {
+      const gpos: number[] = [];
+      for (const [ia, ib, ic] of graded.mesh.triangles) {
+        for (const idx of [ia, ib, ic]) {
+          const p = graded.mesh.points[idx];
+          if (!p) continue;
+          gpos.push(p.x - cx, (p.z - cz) * exaggeration + 0.45, -(p.y - cy));
+        }
+      }
+      const gg = new THREE.BufferGeometry();
+      gg.setAttribute("position", new THREE.Float32BufferAttribute(gpos, 3));
+      gg.computeVertexNormals();
+      gradedMesh = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ color: 0xe2c48a, side: THREE.DoubleSide }));
+      this.root.add(gradedMesh);
+      const benchPos: number[] = [];
+      for (const ring of graded.benches ?? []) {
+        for (let i = 0; i < ring.length - 1; i++) {
+          const a = ring[i];
+          const b = ring[i + 1];
+          const za = nearestMeshZ(graded.mesh.points, a.x, a.y) ?? graded.elevation ?? cz;
+          const zb = nearestMeshZ(graded.mesh.points, b.x, b.y) ?? graded.elevation ?? cz;
+          benchPos.push(a.x - cx, (za - cz) * exaggeration + 0.7, -(a.y - cy));
+          benchPos.push(b.x - cx, (zb - cz) * exaggeration + 0.7, -(b.y - cy));
+        }
+      }
+      if (benchPos.length) {
+        const bg = new THREE.BufferGeometry();
+        bg.setAttribute("position", new THREE.Float32BufferAttribute(benchPos, 3));
+        this.root.add(new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: 0x6b3f16 })));
+      }
+    }
+
     if (!this.camera || !this.controls) return;
-    const box = new THREE.Box3().setFromObject(this.root);
-    const size = box.getSize(new THREE.Vector3()).length() || 100;
-    this.camera.position.set(size * 0.45, size * 0.38, size * 0.55);
-    this.controls.target.set(0, 0, 0);
+    if (gradedMesh) {
+      const box = new THREE.Box3().setFromObject(gradedMesh);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = Math.max(box.getSize(new THREE.Vector3()).length(), 40);
+      this.camera.position.set(center.x + size * 0.42, center.y + size * 0.34, center.z + size * 0.62);
+      this.controls.target.copy(center);
+    } else {
+      const box = new THREE.Box3().setFromObject(this.root);
+      const size = box.getSize(new THREE.Vector3()).length() || 100;
+      this.camera.position.set(size * 0.45, size * 0.38, size * 0.55);
+      this.controls.target.set(0, 0, 0);
+    }
     this.controls.update();
   }
 
@@ -191,6 +247,30 @@ export class TerrainView {
       else if (mat) mat.dispose();
     });
   }
+}
+
+function nearestMeshZ(points: { x: number; y: number; z: number }[], x: number, y: number): number | null {
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const p of points) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = p.z;
+    }
+  }
+  return best;
+}
+
+function insideRing(x: number, y: number, ring: { x: number; y: number }[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    const hit = a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y || 1e-12) + a.x;
+    if (hit) inside = !inside;
+  }
+  return inside;
 }
 
 function sampleZ(tin: TinResult, x: number, y: number): number | null {

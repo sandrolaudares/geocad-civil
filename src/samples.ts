@@ -1,4 +1,4 @@
-import { defaultAssembly, defaultLayers, defaultRoad, uid, type Entity, type Project, type SurveyPoint, type XY } from "./types";
+import { defaultAssembly, defaultLayers, defaultRoad, defaultSite, uid, type Entity, type Project, type SurveyPoint, type XY } from "./types";
 
 function round(n: number, d = 3): number {
   const p = 10 ** d;
@@ -103,6 +103,7 @@ export function loteamentoSerraVerde(): Project {
     grade: [],
     corridorId: null,
     road: defaultRoad(),
+    site: defaultSite(),
     blocks: [],
     xrefs: [],
     dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
@@ -245,6 +246,7 @@ export function trechoMg010(): Project {
     grade,
     corridorId: corridor.id,
     road: defaultRoad(),
+    site: defaultSite(),
     blocks: [],
     xrefs: [],
     dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
@@ -315,6 +317,7 @@ export function estradaDoParque(): Project {
     alignmentId: null,
     grade: [],
     corridorId: null,
+    site: defaultSite(),
     road: {
       pis,
       pivs: [
@@ -338,6 +341,139 @@ export function estradaDoParque(): Project {
       date: new Date().toISOString().slice(0, 10),
       responsible: "",
       notes: "Notas de serviço de terraplenagem na prancha complementar.",
+      panX: 0,
+      panY: 0,
+    },
+  };
+}
+
+function industrialZ(x: number, y: number, x0: number, y0: number): number {
+  const dx = x - x0;
+  const dy = y - y0;
+  const regional = 836 - 0.008 * dx - 0.005 * dy;
+  const cutHill = 13.6 * Math.exp(-((dx - 148) ** 2) / 640 - ((dy - 99) ** 2) / 480);
+  const fillBowl = -12.8 * Math.exp(-((dx - 56) ** 2) / 600 - ((dy - 99) ** 2) / 460);
+  return regional + cutHill + fillBowl;
+}
+
+function fallingInverts(
+  structures: { id: string; x: number; y: number; invert: number }[],
+  chain: string[],
+  zOf: (x: number, y: number) => number,
+  startDepth: number,
+  slope: number,
+  minDepth: number,
+): void {
+  const byId = new Map(structures.map((s) => [s.id, s]));
+  const first = byId.get(chain[0]);
+  if (!first) return;
+  first.invert = round(zOf(first.x, first.y) - startDepth);
+  for (let i = 1; i < chain.length; i++) {
+    const a = byId.get(chain[i - 1]);
+    const b = byId.get(chain[i]);
+    if (!a || !b) continue;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const dropped = a.invert - slope * length;
+    const covered = zOf(b.x, b.y) - minDepth;
+    b.invert = round(Math.min(dropped, covered));
+  }
+}
+
+export function loteamentoIndustrial(): Project {
+  const x0 = 612620;
+  const y0 = 7799020;
+  const points: SurveyPoint[] = [];
+  let n = 1;
+  for (let i = 0; i < 22; i++) {
+    for (let j = 0; j < 16; j++) {
+      const x = x0 + i * 12;
+      const y = y0 + j * 12;
+      points.push({
+        id: `PI-${String(n).padStart(3, "0")}`,
+        x: round(x),
+        y: round(y),
+        z: round(industrialZ(x, y, x0, y0), 3),
+        desc: "MDT",
+      });
+      n++;
+    }
+  }
+  const pad = [
+    { x: x0 + 72, y: y0 + 78 },
+    { x: x0 + 132, y: y0 + 78 },
+    { x: x0 + 132, y: y0 + 120 },
+    { x: x0 + 72, y: y0 + 120 },
+  ];
+  const zMean = pad.reduce((sum, p) => sum + industrialZ(p.x, p.y, x0, y0), 0) / pad.length;
+  const zOf = (x: number, y: number) => industrialZ(x, y, x0, y0);
+  const structures = [
+    { id: "BL-01", kind: "BL" as const, x: x0 + 36, y: y0 + 42, invert: 0, diameter: 1.0 },
+    { id: "PV-01", kind: "PV" as const, x: x0 + 84, y: y0 + 42, invert: 0, diameter: 1.2 },
+    { id: "PV-02", kind: "PV" as const, x: x0 + 140, y: y0 + 42, invert: 0, diameter: 1.2 },
+    { id: "PV-03", kind: "PV" as const, x: x0 + 198, y: y0 + 48, invert: 0, diameter: 1.2 },
+    { id: "CL-01", kind: "CL" as const, x: x0 + 84, y: y0 + 60, invert: 0, diameter: 0.8 },
+    { id: "PV-E1", kind: "PV" as const, x: x0 + 48, y: y0 + 158, invert: 0, diameter: 1.0 },
+    { id: "PV-E2", kind: "PV" as const, x: x0 + 108, y: y0 + 158, invert: 0, diameter: 1.0 },
+    { id: "PV-E3", kind: "PV" as const, x: x0 + 168, y: y0 + 162, invert: 0, diameter: 1.0 },
+  ];
+  fallingInverts(structures, ["BL-01", "PV-01", "PV-02", "PV-03"], zOf, 1.85, 0.007, 1.7);
+  fallingInverts(structures, ["PV-E1", "PV-E2", "PV-E3"], zOf, 1.55, 0.009, 1.45);
+  const pv01 = structures.find((s) => s.id === "PV-01");
+  const cl = structures.find((s) => s.id === "CL-01");
+  if (pv01 && cl) {
+    const length = Math.hypot(cl.x - pv01.x, cl.y - pv01.y);
+    cl.invert = round(Math.min(pv01.invert + 0.008 * length, zOf(cl.x, cl.y) - 1.45));
+    if (cl.invert <= pv01.invert) cl.invert = round(pv01.invert + 0.12);
+  }
+  return {
+    name: "Loteamento Completo — Platô Industrial + Rede de Drenagem",
+    crs: "EPSG:31983",
+    layers: defaultLayers(),
+    entities: [poly("PLATO", pad, "Platô industrial")],
+    points,
+    stationStep: 20,
+    contourInterval: 1,
+    plateauZ: round(zMean, 2),
+    plateauId: null,
+    alignmentId: null,
+    grade: [],
+    corridorId: null,
+    road: defaultRoad(),
+    site: {
+      pad: {
+        polygon: pad,
+        elevation: null,
+        balance: true,
+        cutSlope: 1,
+        fillSlope: 1.5,
+        bench: true,
+        benchHeight: 6,
+        benchWidth: 2.5,
+        benchDrain: 0.02,
+      },
+      structures,
+      pipes: [
+        { id: "D-01", from: "BL-01", to: "PV-01", dn: 400, material: "Concreto", flow: 45, system: "drenagem" },
+        { id: "D-02", from: "CL-01", to: "PV-01", dn: 300, material: "Concreto", flow: 18, system: "drenagem" },
+        { id: "D-03", from: "PV-01", to: "PV-02", dn: 500, material: "Concreto", flow: 70, system: "drenagem" },
+        { id: "D-04", from: "PV-02", to: "PV-03", dn: 600, material: "Concreto", flow: 95, system: "drenagem" },
+        { id: "E-01", from: "PV-E1", to: "PV-E2", dn: 150, material: "PVC", flow: 8, system: "esgoto" },
+        { id: "E-02", from: "PV-E2", to: "PV-E3", dn: 150, material: "PVC", flow: 12, system: "esgoto" },
+      ],
+    },
+    blocks: [],
+    xrefs: [],
+    dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
+    sheet: {
+      size: "A3",
+      landscape: true,
+      scale: 500,
+      institution: "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+      projectName: "Loteamento Completo — Platô Industrial + Rede de Drenagem",
+      sheetName: "01",
+      date: new Date().toISOString().slice(0, 10),
+      responsible: "",
+      notes: "Quantitativos da rede e do platô na prancha complementar.",
       panX: 0,
       panY: 0,
     },

@@ -4,6 +4,7 @@ import tinSrc from "../rattle-core/tin.rattle?raw";
 import earthworkSrc from "../rattle-core/earthwork.rattle?raw";
 import editSrc from "../rattle-core/edit.rattle?raw";
 import corridorSrc from "../rattle-core/corridor.rattle?raw";
+import gradingSrc from "../rattle-core/grading_pipes.rattle?raw";
 import {
   applyOffset,
   bindPhase1,
@@ -28,7 +29,19 @@ import {
   parseGeoJson,
   parsePointsCsv,
 } from "./io/exchange";
-import { estradaDoParque, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import { estradaDoParque, loteamentoIndustrial, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import {
+  bindSite,
+  clearSiteResult,
+  computeSite,
+  exposeSite,
+  placeStructure,
+  siteGrade,
+  siteNetwork,
+  siteNotesLines,
+  siteOverlay,
+  syncSitePanel,
+} from "./site/phase3";
 import {
   bindRoad,
   bindRoadTabs,
@@ -106,6 +119,7 @@ const hints: Record<number, string> = {
   6: "Visão 3D: orbite com o mouse e ajuste o exagero vertical no painel.",
   7: "Exporte GeoJSON, DXF ou o pacote QGIS. O SRC escolhido vai nos arquivos.",
   8: "Projeto viário: marque os PIs, ajuste o greide e calcule o corredor, as seções e o diagrama de Bruckner.",
+  9: "Platô e redes: calcule banquetas e daylight, marque PV e BL e confira Manning, recobrimento e quantitativos.",
 };
 
 function $(id: string): HTMLElement {
@@ -225,6 +239,7 @@ function redraw(): void {
     tool,
     grid,
     road: roadOverlay(),
+    site: siteOverlay(),
   });
   updateCoords();
 }
@@ -429,7 +444,12 @@ function renderAll(): void {
   exposePhase1(phase1Host());
   syncRoadPanel();
   exposeRoad();
-  if (step === 6) $("road-panel").hidden = true;
+  syncSitePanel();
+  exposeSite();
+  if (step === 6) {
+    $("road-panel").hidden = true;
+    $("site-panel").hidden = true;
+  }
   renderLayers();
   renderPoints();
   renderStats();
@@ -554,7 +574,7 @@ function open3d(): void {
     showTin = true;
     const ex = Number((document.querySelector("#exaggeration") as HTMLInputElement).value) || 6;
     terrain.setVisible(true);
-    terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null);
+    terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null, siteGrade());
     if (!view3dHost.querySelector("canvas")) {
       toast("A visão 3D precisa de WebGL neste navegador.");
     }
@@ -563,10 +583,11 @@ function open3d(): void {
   }
 }
 
-function loadSample(kind: "serra" | "mg" | "parque"): void {
+function loadSample(kind: "serra" | "mg" | "parque" | "industrial"): void {
   pushUndo();
   clearRoadResult();
-  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : estradaDoParque();
+  clearSiteResult();
+  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : loteamentoIndustrial();
   tin = null;
   contours = [];
   profile = null;
@@ -594,6 +615,21 @@ function loadSample(kind: "serra" | "mg" | "parque"): void {
   viewport.resize();
   viewport.fit(project);
   renderAll();
+  if (kind === "industrial") {
+    step = 9;
+    computeSite(false)
+      .then(() => {
+        viewport.resize();
+        const grade = siteGrade();
+        const focus = [...(grade?.daylight ?? []), ...(grade?.pad ?? []), ...project.site.structures];
+        if (focus.length >= 2) viewport.fitPoints(focus);
+        else viewport.fit(project);
+        renderAll();
+        toast(`${project.name} carregado.`);
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : "não foi possível calcular o platô e a rede"));
+    return;
+  }
   if (kind === "parque") {
     step = 8;
     computeRoad(false)
@@ -855,6 +891,7 @@ function bind(): void {
     }
     if (ev.button !== 0) return;
     const world = pointerWorld(ev);
+    if (placeStructure(world)) return;
     if (placeRoadPi(world)) return;
     if (await handlePhase1Click(phase1Host(), pointerWorld(ev))) return;
     if (tool === "select") {
@@ -977,7 +1014,7 @@ function bind(): void {
     btn.addEventListener("click", () => setTool(btn.dataset.tool as ToolId));
   });
   document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque"));
+    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial"));
   });
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -990,6 +1027,12 @@ function bind(): void {
         if (panel) panel.hidden = false;
         if (project.road.pis.length >= 2) {
           computeRoad().catch((err) => toast(err instanceof Error ? err.message : "falha no projeto viário"));
+        } else renderAll();
+      } else if (step === 9) {
+        const panel = document.getElementById("site-panel");
+        if (panel) panel.hidden = false;
+        if (project.site.pad || project.site.pipes.length) {
+          computeSite().catch((err) => toast(err instanceof Error ? err.message : "falha no platô ou na rede"));
         } else renderAll();
       } else renderAll();
     });
@@ -1194,8 +1237,19 @@ function bind(): void {
     fit: () => viewport.fit(project),
   });
   bindRoadTabs();
-  setSheetNotes(() => roadNotesLines());
-  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc };
+  bindSite({
+    project: () => project,
+    points: () => surveyXYZ(),
+    selectedPolygon: () => {
+      const ent = entityById(project, selectedId);
+      return ent && ent.kind === "polygon" ? ent.pts : null;
+    },
+    toast,
+    pushUndo,
+    refresh: () => renderAll(),
+  });
+  setSheetNotes(() => [...roadNotesLines(), ...siteNotesLines()]);
+  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc };
   $("btn-rattle").addEventListener("click", () => {
     $("rattle-modal").hidden = false;
     updateRattleBadges();
@@ -1297,6 +1351,8 @@ function updateRattleBadges(): void {
       : "Volume ainda não calculado",
     engine.kind === "rust-wasm" ? "Motor Rust/WASM ativo" : "Motor TypeScript de reserva",
     roadResult()?.corridor ? "Corredor com offset fechado e raio mínimo conferido" : "Corredor ainda não calculado",
+    siteGrade() ? "Platô com taludes positivos e daylight fechado" : "Platô ainda não calculado",
+    siteNetwork() ? (siteNetwork()?.checksOk ? "Rede com recobrimento, Manning e tensão trativa conferidos" : "Rede calculada com verificação pendente") : "Rede ainda não calculada",
     project.sheet.scale > 0 ? "Escala ABNT da viewport válida" : "Escala ABNT pendente",
     project.entities.some((e) => e.kind === "hatch") ? "Hachura em polígono fechado verificada" : "Hachura ainda não aplicada",
   ];

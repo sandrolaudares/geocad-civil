@@ -13,6 +13,7 @@ import { layerOf } from "../types";
 import { dimensionGraphics } from "./dims";
 import { formatDnitStation } from "../format";
 import type { RoadOverlay } from "../road/phase2";
+import type { SiteOverlay } from "../site/phase3";
 
 export interface SnapHit {
   point: XY;
@@ -36,6 +37,7 @@ export interface ViewportState {
   tool: ToolId;
   grid: boolean;
   road?: RoadOverlay | null;
+  site?: SiteOverlay | null;
 }
 
 export class Viewport {
@@ -126,6 +128,22 @@ export class Viewport {
     this.originX = (minX + maxX) / 2;
     this.originY = (minY + maxY) / 2;
     const pad = 48;
+    const sx = (this.width - pad * 2) / Math.max(1e-6, maxX - minX);
+    const sy = (this.height - pad * 2) / Math.max(1e-6, maxY - minY);
+    this.scale = Math.max(0.002, Math.min(sx, sy));
+  }
+
+  fitPoints(points: XY[]): void {
+    if (points.length < 2) return;
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    this.originX = (minX + maxX) / 2;
+    this.originY = (minY + maxY) / 2;
+    const pad = 56;
     const sx = (this.width - pad * 2) / Math.max(1e-6, maxX - minX);
     const sy = (this.height - pad * 2) / Math.max(1e-6, maxY - minY);
     this.scale = Math.max(0.002, Math.min(sx, sy));
@@ -229,10 +247,75 @@ export class Viewport {
     this.drawPoints(state.project);
     if (state.profile) this.drawStations(state.profile);
     if (state.road) this.drawRoad(state.road);
+    if (state.site) this.drawSite(state.site);
     this.drawDraft(state);
     if (state.measure) this.drawMeasure(state.measure);
     if (state.snap) this.drawSnap(state.snap);
     this.drawChrome();
+  }
+
+  private drawSite(site: SiteOverlay): void {
+    const ctx = this.ctx;
+    const stroke = (pts: XY[], color: string, width: number, close = false) => {
+      if (pts.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const s = this.worldToScreen(p);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      if (close) ctx.closePath();
+      ctx.stroke();
+    };
+    stroke(site.daylight, "#9c3b2e", 1.8, true);
+    for (const ring of site.benches ?? []) stroke(ring, "#6b4a1b", 1.4, false);
+    stroke(site.pad, "#0f6e56", 2, true);
+    ctx.strokeStyle = "#8a5a2b";
+    ctx.lineWidth = 1;
+    for (const t of site.tadpoles) {
+      const a = this.worldToScreen({ x: t.x1, y: t.y1 });
+      const b = this.worldToScreen({ x: t.x2, y: t.y2 });
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * 4;
+      const ny = (dx / len) * 4;
+      for (let k = 1; k <= 4; k++) {
+        const u = k / 5;
+        const x = a.x + dx * u;
+        const y = a.y + dy * u;
+        ctx.beginPath();
+        ctx.moveTo(x - nx, y - ny);
+        ctx.lineTo(x + nx * 0.35, y + ny * 0.35);
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = "#1d4e89";
+    ctx.fillStyle = "#1d4e89";
+    ctx.font = "10px Outfit, sans-serif";
+    for (const pipe of site.pipes) {
+      const a = this.worldToScreen(pipe.a);
+      const b = this.worldToScreen(pipe.b);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.fillText(pipe.label, (a.x + b.x) / 2, (a.y + b.y) / 2 - 4);
+    }
+    for (const s of site.structures) {
+      const p = this.worldToScreen(s);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillText(`${s.kind} ${s.id}`, p.x + 7, p.y - 6);
+    }
   }
 
   private drawRoad(road: RoadOverlay): void {

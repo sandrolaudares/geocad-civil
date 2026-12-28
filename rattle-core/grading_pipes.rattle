@@ -1,0 +1,74 @@
+//! GeoCAD Civil — contratos de platô, talude e rede de tubulações.
+//!
+//! Os predicados abaixo são os mesmos checados pelo motor Rust/WASM
+//! antes de desenhar a saia, a crista ou o perfil da rede.
+
+#![allow(dead_code)]
+
+/// Taludes de corte e aterro, em horizontal/vertical, precisam ser positivos.
+#[total]
+pub fn slope_ratios_valid(cut_slope: f64, fill_slope: f64) -> bool
+    requires { cut_slope == cut_slope && fill_slope == fill_slope }
+    ensures { result == (cut_slope > 0.0 && fill_slope > 0.0) }
+{
+    cut_slope > 0.0 && fill_slope > 0.0
+}
+
+/// Banqueta ligada exige altura e largura positivas.
+#[total]
+pub fn bench_geometry_valid(enabled: bool, height: f64, width: f64) -> bool
+    requires { height == height && width == width }
+    ensures { result == true || result == false }
+{
+    if !enabled {
+        return true;
+    }
+    height > 0.0 && width > 0.0
+}
+
+/// O encontro com o terreno fecha: a linha de offset envolve o platô.
+#[total]
+pub fn daylight_closes(pad_area: f64, footprint: f64) -> bool
+    requires { pad_area == pad_area && footprint == footprint }
+    ensures { result == (footprint + 1.0e-6 >= pad_area && pad_area > 0.0) }
+{
+    pad_area > 0.0 && footprint + 1.0e-6 >= pad_area
+}
+
+/// Recobrimento mínimo de 0,90 m entre a tampa e a geratriz superior.
+#[total]
+pub fn cover_ok(cover_m: f64) -> bool
+    requires { cover_m == cover_m }
+    ensures { result == (cover_m >= 0.90) }
+{
+    cover_m >= 0.90
+}
+
+/// Velocidade de Manning entre 0,60 m/s e 5,0 m/s.
+#[total]
+pub fn manning_velocity_ok(velocity: f64) -> bool
+    requires { velocity == velocity }
+    ensures { result == (velocity >= 0.60 && velocity <= 5.0) }
+{
+    velocity >= 0.60 && velocity <= 5.0
+}
+
+/// Tensão trativa de esgoto sanitário `>= 1,0 Pa`.
+#[total]
+pub fn tractive_force_ok(tau_pa: f64, sewer: bool) -> bool
+    requires { tau_pa == tau_pa }
+    ensures { result == true || result == false }
+{
+    if !sewer {
+        return true;
+    }
+    tau_pa >= 1.0
+}
+
+/// A rede é acíclica: o caminhamento de jusante não volta a um nó já visitado.
+#[total]
+pub fn downstream_acyclic(has_cycle: bool) -> bool
+    ensures { result == (!has_cycle) }
+{
+    !has_cycle
+}

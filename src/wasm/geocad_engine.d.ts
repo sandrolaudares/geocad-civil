@@ -11,9 +11,13 @@ export function earthwork(body: string): string;
 
 export function engine_health(): string;
 
+export function grade_pad(body: string): string;
+
 export function measure(ax: number, ay: number, bx: number, by: number): string;
 
 export function memorial_polygon(points_json: string): string;
+
+export function pipe_network(body: string): string;
 
 export function profile(points_json: string, axis_json: string, step: number): string;
 
@@ -34,8 +38,10 @@ export interface InitOutput {
     readonly design_grade: (a: number, b: number, c: number) => [number, number];
     readonly earthwork: (a: number, b: number) => [number, number];
     readonly engine_health: () => [number, number];
+    readonly grade_pad: (a: number, b: number) => [number, number];
     readonly measure: (a: number, b: number, c: number, d: number) => [number, number];
     readonly memorial_polygon: (a: number, b: number) => [number, number];
+    readonly pipe_network: (a: number, b: number) => [number, number];
     readonly profile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly query_cached: (a: number, b: number) => [number, number];
     readonly query_elevation: (a: number, b: number, c: number, d: number) => [number, number];

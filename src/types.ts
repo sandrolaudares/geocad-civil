@@ -172,6 +172,47 @@ export function defaultRoad(): RoadDesign {
   return { pis: [], pivs: [], assembly: defaultAssembly() };
 }
 
+export interface GradePad {
+  polygon: XY[];
+  elevation: number | null;
+  balance: boolean;
+  cutSlope: number;
+  fillSlope: number;
+  bench: boolean;
+  benchHeight: number;
+  benchWidth: number;
+  benchDrain: number;
+}
+
+export interface PipeStructure {
+  id: string;
+  kind: "PV" | "BL" | "CL";
+  x: number;
+  y: number;
+  invert: number;
+  diameter: number;
+}
+
+export interface PipeLink {
+  id: string;
+  from: string;
+  to: string;
+  dn: number;
+  material: "PVC" | "Concreto" | "PEAD";
+  flow: number;
+  system: "drenagem" | "esgoto";
+}
+
+export interface SiteDesign {
+  pad: GradePad | null;
+  structures: PipeStructure[];
+  pipes: PipeLink[];
+}
+
+export function defaultSite(): SiteDesign {
+  return { pad: null, structures: [], pipes: [] };
+}
+
 export interface Project {
   name: string;
   crs: string;
@@ -186,6 +227,7 @@ export interface Project {
   grade: GradePoint[];
   corridorId: string | null;
   road: RoadDesign;
+  site: SiteDesign;
   blocks: BlockDef[];
   xrefs: XrefRef[];
   dimStyle: DimStyle;
@@ -323,6 +365,7 @@ export function defaultLayers(): Layer[] {
     { name: "XREF", visible: true, locked: true, color: "#6d7f78", width: 1 },
     { name: "CORREDOR", visible: true, locked: true, color: "#1d4e89", width: 1.4 },
     { name: "OFFSET", visible: true, locked: true, color: "#9c3b2e", width: 1.6 },
+    { name: "REDE", visible: true, locked: false, color: "#1d4e89", width: 1.8 },
   ];
 }
 
@@ -361,6 +404,7 @@ export function emptyProject(name = "Novo desenho"): Project {
     grade: [],
     corridorId: null,
     road: defaultRoad(),
+    site: defaultSite(),
     blocks: [],
     xrefs: [],
     dimStyle: defaultDimStyle(),
@@ -382,6 +426,11 @@ export function normalizeProject(project: Project): Project {
       pis: project.road?.pis ?? [],
       pivs: project.road?.pivs ?? [],
       assembly: { ...defaultAssembly(), ...(project.road?.assembly ?? {}) },
+    },
+    site: {
+      pad: project.site?.pad ?? null,
+      structures: project.site?.structures ?? [],
+      pipes: project.site?.pipes ?? [],
     },
   };
 }
