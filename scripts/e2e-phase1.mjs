@@ -47,6 +47,16 @@ await page.screenshot({ path: `/tmp/geocad-phase1-edit-${tag}.png` });
 const counts = await page.evaluate(() => window.geocadPhase1.counts());
 const pdfBlank = await page.evaluate(() => window.geocadPhase1.sheetPdf());
 const dwg = await page.evaluate(() => window.geocadPhase1.dwgRoundtrip());
+const client = await page.createCDPSession();
+await client.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: "/tmp/geocad-phase1-dl" });
+await page.$eval("#btn-dxf-r2010", (el) => el.scrollIntoView({ block: "center" }));
+await page.click("#btn-dxf-r2010");
+await new Promise((r) => setTimeout(r, 1200));
+const { readdirSync, readFileSync, mkdirSync } = await import("fs");
+mkdirSync("/tmp/geocad-phase1-dl", { recursive: true });
+const dxfName = readdirSync("/tmp/geocad-phase1-dl").find((name) => name.endsWith(".dxf"));
+const dxfText = dxfName ? readFileSync(`/tmp/geocad-phase1-dl/${dxfName}`, "utf8") : "";
+if (!dxfText.includes("EOF") || !dxfText.includes("SECTION")) errors.push("DXF R2010 export failed");
 
 if (!String(extend).includes("42")) errors.push(`extend: ${extend}`);
 if (!counts.hatch) errors.push("hatch missing");
