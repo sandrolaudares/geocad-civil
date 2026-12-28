@@ -2,7 +2,7 @@
 
 GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. O aplicativo roda no navegador, em português, sem instalação.
 
-Aplicativo publicado: [https://crossgeo.com.br/geocad/](https://crossgeo.com.br/geocad/)
+Aplicativo publicado: [https://geografia.lat/geocad/](https://geografia.lat/geocad/)
 
 O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para WebAssembly. Os contratos formais, inspirados em Rattle, ficam em `rattle-core/` e são conferidos em tempo de execução a cada cálculo. Se o módulo WebAssembly não iniciar, um motor TypeScript de reserva assume o cálculo.
 
@@ -39,9 +39,11 @@ npm run build
 npm run preview
 ```
 
-O build fica em `dist/` e usa caminhos relativos. O mesmo pacote funciona na raiz do site e em um subcaminho, desde que a URL termine com barra, como em `https://crossgeo.com.br/geocad/`.
+O build fica em `dist/` e usa caminhos relativos. O mesmo pacote funciona na raiz do site e em um subcaminho, desde que a URL termine com barra, como em `https://geografia.lat/geocad/`.
 
 ## Licença
+
+Copyright (c) 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas.
 
 Este projeto é distribuído sob a licença MIT. O texto completo está no arquivo [LICENSE](LICENSE).
 
@@ -53,6 +55,6 @@ GeoCAD Civil is an open-source web CAD and civil engineering tool integrated wit
 
 Main features: 2D CAD, Delaunay TIN, contours, longitudinal profile, cut and fill earthwork, a 3D terrain viewer, and import and export of QGIS, GeoJSON, DXF and CSV.
 
-Live app: [https://crossgeo.com.br/geocad/](https://crossgeo.com.br/geocad/)
+Live app: [https://geografia.lat/geocad/](https://geografia.lat/geocad/)
 
-License: MIT. See [LICENSE](LICENSE).
+Copyright (c) 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. License: MIT. See [LICENSE](LICENSE).

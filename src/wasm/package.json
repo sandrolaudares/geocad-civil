@@ -1,9 +1,16 @@
 {
   "name": "geocad-engine",
   "type": "module",
+  "collaborators": [
+    "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas"
+  ],
   "description": "GeoCAD Civil — núcleo de geometria e terraplenagem em Rust (dialeto de partida do Rattle), compilado para WebAssembly.",
   "version": "0.1.0",
-  "license": "Apache-2.0",
+  "license": "MIT",
+  "author": "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+  "authors": [
+    "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas"
+  ],
   "files": [
     "geocad_engine_bg.wasm",
     "geocad_engine.js",
