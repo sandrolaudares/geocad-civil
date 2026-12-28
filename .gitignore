@@ -1,7 +1,20 @@
+# Dependencies and build output
 node_modules/
 dist/
-rust-engine/target/
-src/wasm/.gitignore
+target/
+
+# OS files
 .DS_Store
+Thumbs.db
+
+# Local caches and logs
+.cache/
+.vite/
+.npm/
+*.tsbuildinfo
 *.log
+.eslintcache
+
+# Local tooling
 .hostinger/
+src/wasm/.gitignore
