@@ -10,6 +10,7 @@ import type {
   XY,
 } from "../types";
 import { layerOf } from "../types";
+import { dimensionGraphics } from "./dims";
 
 export interface SnapHit {
   point: XY;
@@ -169,8 +170,15 @@ export class Viewport {
         }
         continue;
       }
-      if (e.kind === "polygon" && pointIn(world, e.pts)) {
+      if ((e.kind === "polygon" || e.kind === "hatch") && pointIn(world, e.pts)) {
         return e;
+      }
+      if (e.kind === "insert" && e.pts[0]) {
+        const d = Math.hypot(world.x - e.pts[0].x, world.y - e.pts[0].y);
+        if (d < bestD * 2) {
+          bestD = d;
+          best = e;
+        }
       }
       for (const [a, b] of segmentsOf(e)) {
         const d = distToSeg(world, a, b);
@@ -213,6 +221,7 @@ export class Viewport {
     if (state.showHeat && state.earthwork) this.drawHeat(state.earthwork);
     if (state.showTin && state.tin) this.drawTin(state.tin);
     if (state.showContours) this.drawContours(state.contours);
+    this.drawXrefs(state.project);
     this.drawEntities(state);
     this.drawPoints(state.project);
     if (state.profile) this.drawStations(state.profile);
@@ -317,6 +326,38 @@ export class Viewport {
     }
   }
 
+  private drawXrefs(project: Project): void {
+    const ctx = this.ctx;
+    for (const xref of project.xrefs) {
+      if (!xref.visible) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, Math.max(0.05, xref.opacity));
+      ctx.strokeStyle = "#6d7f78";
+      ctx.lineWidth = 1;
+      for (const e of xref.entities) {
+        const pts = e.pts.map((p) => ({ x: p.x + xref.dx, y: p.y + xref.dy }));
+        if (e.kind === "circle" && pts[0] && e.radius) {
+          const c = this.worldToScreen(pts[0]);
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, e.radius * this.scale, 0, Math.PI * 2);
+          ctx.stroke();
+          continue;
+        }
+        if (pts.length < 2) continue;
+        ctx.beginPath();
+        const p0 = this.worldToScreen(pts[0]);
+        ctx.moveTo(p0.x, p0.y);
+        for (let i = 1; i < pts.length; i++) {
+          const p = this.worldToScreen(pts[i]);
+          ctx.lineTo(p.x, p.y);
+        }
+        if (e.kind === "polygon") ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   private drawEntities(state: ViewportState): void {
     const ctx = this.ctx;
     for (const e of state.project.entities) {
@@ -326,6 +367,107 @@ export class Viewport {
       ctx.strokeStyle = selected ? "#c45c26" : layer?.color ?? "#1d3b34";
       ctx.fillStyle = selected ? "rgba(196, 92, 38, 0.12)" : "rgba(15, 110, 86, 0.08)";
       ctx.lineWidth = (layer?.width ?? 1.4) + (selected ? 1.2 : 0);
+      if (e.kind === "insert" && e.blockName && e.pts[0]) {
+        const block = state.project.blocks.find((b) => b.name === e.blockName);
+        if (block) {
+          const scale = e.scale ?? 1;
+          const rot = ((e.rotation ?? 0) * Math.PI) / 180;
+          for (const part of block.entities) {
+            const pts = part.pts.map((p) => {
+              const x = (p.x - block.base.x) * scale;
+              const y = (p.y - block.base.y) * scale;
+              return {
+                x: e.pts[0].x + x * Math.cos(rot) - y * Math.sin(rot),
+                y: e.pts[0].y + x * Math.sin(rot) + y * Math.cos(rot),
+              };
+            });
+            if (part.kind === "circle" && pts[0] && part.radius) {
+              const c = this.worldToScreen(pts[0]);
+              ctx.beginPath();
+              ctx.arc(c.x, c.y, part.radius * scale * this.scale, 0, Math.PI * 2);
+              ctx.stroke();
+            } else if (pts.length) {
+              ctx.beginPath();
+              const p0 = this.worldToScreen(pts[0]);
+              ctx.moveTo(p0.x, p0.y);
+              for (let i = 1; i < pts.length; i++) {
+                const p = this.worldToScreen(pts[i]);
+                ctx.lineTo(p.x, p.y);
+              }
+              if (part.kind === "polygon") ctx.closePath();
+              if (part.kind === "text") {
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.font = "12px Outfit, sans-serif";
+                ctx.fillText(part.text ?? "", p0.x, p0.y);
+              } else ctx.stroke();
+            }
+          }
+        }
+        continue;
+      }
+      if (e.kind === "hatch" && e.hatch) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.05, 1 - e.hatch.transparency);
+        if (e.hatch.solid && e.pts.length >= 3) {
+          ctx.beginPath();
+          const p0 = this.worldToScreen(e.pts[0]);
+          ctx.moveTo(p0.x, p0.y);
+          for (let i = 1; i < e.pts.length; i++) {
+            const p = this.worldToScreen(e.pts[i]);
+            ctx.lineTo(p.x, p.y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = "rgba(15, 110, 86, 0.28)";
+          ctx.fill();
+        }
+        ctx.strokeStyle = selected ? "#c45c26" : "#5c6b64";
+        ctx.lineWidth = 0.8;
+        for (const seg of e.hatch.segments) {
+          const a = this.worldToScreen(seg.a);
+          const b = this.worldToScreen(seg.b);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#5c6b64";
+        for (const d of e.hatch.dots) {
+          const p = this.worldToScreen(d);
+          ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+        }
+        ctx.restore();
+        continue;
+      }
+      if (e.kind === "dimension") {
+        const gfx = dimensionGraphics(e, state.project.dimStyle);
+        ctx.strokeStyle = selected ? "#c45c26" : "#1d4e89";
+        ctx.fillStyle = "#1d4e89";
+        ctx.lineWidth = 1.15;
+        if (gfx) {
+          for (const stroke of [...gfx.strokes, ...gfx.ticks]) {
+            if (stroke.length < 2) continue;
+            ctx.beginPath();
+            const p0 = this.worldToScreen(stroke[0]);
+            ctx.moveTo(p0.x, p0.y);
+            for (let i = 1; i < stroke.length; i++) {
+              const p = this.worldToScreen(stroke[i]);
+              ctx.lineTo(p.x, p.y);
+            }
+            ctx.stroke();
+          }
+          const labelAt = this.worldToScreen(gfx.textAt);
+          ctx.font = `${Math.max(12, state.project.dimStyle.textHeight * this.scale)}px Outfit, sans-serif`;
+          ctx.fillText(gfx.text, labelAt.x + 3, labelAt.y - 3);
+        }
+        continue;
+      }
+      if (e.kind === "text" && e.pts[0]) {
+        const p = this.worldToScreen(e.pts[0]);
+        ctx.fillStyle = "#1d4e89";
+        ctx.font = "12px Outfit, sans-serif";
+        ctx.fillText(e.text ?? e.name ?? "", p.x, p.y);
+        continue;
+      }
       if (e.kind === "circle" && e.pts[0] && e.radius) {
         const c = this.worldToScreen(e.pts[0]);
         ctx.beginPath();

@@ -9,6 +9,7 @@ desenho, no perfil ou no volume de terraplenagem.
 | `geometry.rattle` | Coordenadas finitas, triângulo não degenerado, área do cadarço `>= 0`, distância `>= 0`, azimute em `[0, 360)` |
 | `tin.rattle` | Índices do triângulo dentro do vetor (`a < len && b < len && c < len`), interpolação com `min_z <= z <= max_z`, intervalo de curva positivo, nenhum NaN |
 | `earthwork.rattle` | `cut >= 0` e `fill >= 0`, conservação `net == cut - fill`, funções `#[total]` (terminam e não entram em pânico) |
+| `edit.rattle` | Raio de offset `> 0`, concordância não degenerada, hachura só em polígono fechado, escala ABNT da viewport `> 0` |
 
 ## Por que Rattle
 

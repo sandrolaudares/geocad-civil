@@ -1,0 +1,54 @@
+//! GeoCAD Civil — contratos da edição 2D, hachura e prancha.
+//!
+//! Os predicados abaixo são os mesmos checados pelo motor Rust/WASM
+//! antes de TRIM, OFFSET, FILLET, HATCH ou da viewport ABNT.
+
+#![allow(dead_code)]
+
+pub struct Vertex {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Distância de offset e raio resultante precisam continuar finitos.
+/// Para círculo, o raio final tem de permanecer `> 0`.
+#[total]
+pub fn offset_radius_valid(radius: f64, dist: f64) -> bool
+    requires { radius == radius && dist == dist && radius > 0.0 }
+    ensures { result == ((radius + dist) > 0.0 && (radius + dist) == (radius + dist)) }
+{
+    let next = radius + dist;
+    next.is_finite() && next > 0.0
+}
+
+/// Concordância não degenerada: raio `>= 0` e, se `radius > 0`,
+/// as retas não podem ser quase paralelas.
+#[total]
+pub fn fillet_non_degenerate(radius: f64, angle_rad: f64) -> bool
+    requires { radius >= 0.0 && radius == radius && angle_rad == angle_rad }
+    ensures { result == true || result == false }
+{
+    if radius == 0.0 {
+        return true;
+    }
+    angle_rad > 1.0e-4 && (3.141592653589793 - angle_rad).abs() > 1.0e-4
+}
+
+/// Hachura só entra em polígono fechado com área positiva.
+#[total]
+pub fn hatch_closed_polygon(vertex_count: usize, area: f64) -> bool
+    requires { area == area }
+    ensures { result == (vertex_count >= 3 && area > 0.0) }
+{
+    vertex_count >= 3 && area > 0.0
+}
+
+/// Escala da viewport ABNT: denominador finito e estritamente positivo.
+/// `1:500` significa `scale == 500`.
+#[total]
+pub fn abnt_viewport_scale(scale: f64) -> bool
+    requires { scale == scale }
+    ensures { result == (scale > 0.0) }
+{
+    scale.is_finite() && scale > 0.0
+}

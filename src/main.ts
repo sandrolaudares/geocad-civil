@@ -2,6 +2,17 @@ import "./styles.css";
 import geometrySrc from "../rattle-core/geometry.rattle?raw";
 import tinSrc from "../rattle-core/tin.rattle?raw";
 import earthworkSrc from "../rattle-core/earthwork.rattle?raw";
+import editSrc from "../rattle-core/edit.rattle?raw";
+import {
+  applyOffset,
+  bindPhase1,
+  exposePhase1,
+  handlePhase1Click,
+  importDwgFile,
+  phase1Command,
+  syncPhase1Panel,
+  type Phase1Host,
+} from "./cad/phase1";
 import { Viewport } from "./cad/viewport";
 import { crsUnit, transformPoint } from "./crs";
 import { loadEngine } from "./engine/client";
@@ -23,6 +34,7 @@ import {
   emptyProject,
   entityById,
   layerOf,
+  normalizeProject,
   uid,
   type CivilEngine,
   type ContourLine,
@@ -118,7 +130,7 @@ function restore(raw: string): void {
     showHeat: boolean;
     selectedId: string | null;
   };
-  project = data.project;
+  project = normalizeProject(data.project);
   tin = data.tin;
   contours = data.contours;
   profile = data.profile;
@@ -396,6 +408,9 @@ function gradeAtLocal(station: number): number | null {
 }
 
 function renderAll(): void {
+  project = normalizeProject(project);
+  syncPhase1Panel(phase1Host());
+  exposePhase1(phase1Host());
   renderLayers();
   renderPoints();
   renderStats();
@@ -614,36 +629,32 @@ function deleteSelected(): void {
   renderAll();
 }
 
+function phase1Host(): Phase1Host {
+  return {
+    project: () => project,
+    setProject: (next) => {
+      project = next;
+    },
+    selectedId: () => selectedId,
+    setSelectedId: (id) => {
+      selectedId = id;
+    },
+    currentLayer: () => currentLayer,
+    pushUndo,
+    renderAll,
+    toast,
+    tool: () => tool,
+    setTool,
+    viewport,
+    tin: () => tin,
+    contours: () => contours,
+    downloadText,
+    downloadBlob,
+  };
+}
+
 function offsetSelected(): void {
-  const entity = entityById(project, selectedId);
-  if (!entity) {
-    toast("Selecione uma linha, polilinha ou polígono.");
-    return;
-  }
-  const dist = Number((document.querySelector("#offset-dist") as HTMLInputElement).value);
-  if (!Number.isFinite(dist) || dist === 0) {
-    toast("Informe a distância do offset.");
-    return;
-  }
-  pushUndo();
-  if (entity.kind === "circle" && entity.radius) {
-    project.entities.push({
-      ...entity,
-      id: uid("ent"),
-      radius: Math.max(0.01, entity.radius + dist),
-      pts: entity.pts.map((p) => ({ ...p })),
-    });
-  } else {
-    const pts = offsetPolyline(entity.pts, dist, entity.kind === "polygon");
-    project.entities.push({
-      id: uid("ent"),
-      kind: entity.kind === "polygon" ? "polygon" : "polyline",
-      layer: entity.layer,
-      pts,
-      name: entity.name ? `${entity.name} offset` : undefined,
-    });
-  }
-  renderAll();
+  void applyOffset(phase1Host()).catch((err) => toast(err instanceof Error ? err.message : "offset falhou"));
 }
 
 function offsetPolyline(pts: XY[], dist: number, closed: boolean): XY[] {
@@ -693,6 +704,7 @@ function applyCommand(raw: string): void {
     O: "offset",
     DEL: "select",
   };
+  if (phase1Command(phase1Host(), text)) return;
   if (tools[upper]) {
     if (upper === "DEL") deleteSelected();
     else if (upper === "O") offsetSelected();
@@ -796,7 +808,7 @@ function bind(): void {
     renderProfile();
   });
 
-  canvas.addEventListener("pointerdown", (ev) => {
+  canvas.addEventListener("pointerdown", async (ev) => {
     try {
       canvas.setPointerCapture(ev.pointerId);
     } catch {
@@ -810,6 +822,7 @@ function bind(): void {
     }
     if (ev.button !== 0) return;
     const world = pointerWorld(ev);
+    if (await handlePhase1Click(phase1Host(), pointerWorld(ev))) return;
     if (tool === "select") {
       const hit = viewport.hitEntity(world, project);
       selectedId = hit?.id ?? null;
@@ -1080,12 +1093,16 @@ function bind(): void {
   document.querySelector("#file-import")!.addEventListener("change", async (ev) => {
     const file = (ev.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    const text = await file.text();
     try {
       pushUndo();
       const name = file.name.toLowerCase();
+      const text = name.endsWith(".dwg") ? "" : await file.text();
       if (name.endsWith(".csv") || name.endsWith(".txt")) {
         project.points.push(...parsePointsCsv(text));
+      } else if (name.endsWith(".dwg")) {
+        const parsed = await importDwgFile(await file.arrayBuffer());
+        project.points.push(...parsed.points);
+        project.entities.push(...parsed.entities);
       } else if (name.endsWith(".dxf")) {
         const parsed = parseDxf(text);
         project.points.push(...parsed.points);
@@ -1127,7 +1144,8 @@ function bind(): void {
     downloadText(pointsToCsv(project.points), "pontos-xyz.csv", "text/csv");
   });
 
-  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc };
+  bindPhase1(phase1Host());
+  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc };
   $("btn-rattle").addEventListener("click", () => {
     $("rattle-modal").hidden = false;
     updateRattleBadges();
@@ -1228,6 +1246,8 @@ function updateRattleBadges(): void {
         : "Conservação de volume pendente"
       : "Volume ainda não calculado",
     engine.kind === "rust-wasm" ? "Motor Rust/WASM ativo" : "Motor TypeScript de reserva",
+    project.sheet.scale > 0 ? "Escala ABNT da viewport válida" : "Escala ABNT pendente",
+    project.entities.some((e) => e.kind === "hatch") ? "Hachura em polígono fechado verificada" : "Hachura ainda não aplicada",
   ];
   $("rattle-badges").innerHTML = items
     .map((text) => `<span class="${text.includes("pendente") || text.includes("reserva") || text.startsWith("TIN ainda") || text.startsWith("Volume") ? "warn" : ""}">${text}</span>`)
