@@ -12,6 +12,8 @@ mod contour;
 mod earthwork;
 mod edit;
 mod geom;
+mod grading;
+mod pipes;
 mod profile;
 mod road;
 mod tin;
@@ -21,6 +23,8 @@ use edit::api_cad;
 use earthwork::cut_fill;
 use geom::{azimuth_deg, distance, memorial, Xy, Xyz};
 use profile::{grade_at, sample_alignment};
+use grading::api_grading;
+use pipes::api_pipes;
 use road::api_road;
 use serde::Deserialize;
 use serde_json::json;
@@ -404,6 +408,26 @@ pub fn api_cad_edit(body: &str) -> String {
 
 pub fn api_road_design(body: &str) -> String {
     api_road(body)
+}
+
+pub fn api_grade_pad(body: &str) -> String {
+    api_grading(body)
+}
+
+pub fn api_pipe_network(body: &str) -> String {
+    api_pipes(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn grade_pad(body: &str) -> String {
+    api_grading(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn pipe_network(body: &str) -> String {
+    api_pipes(body)
 }
 
 #[cfg(target_arch = "wasm32")]
