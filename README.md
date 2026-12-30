@@ -1,6 +1,8 @@
 # GeoCAD Civil
 
-GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. O aplicativo roda no navegador, em português, sem instalação.
+GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês.
+
+English documentation: [README.en.md](README.en.md).
 
 Aplicativo publicado: [https://geografia.lat/geocad/](https://geografia.lat/geocad/)
 
@@ -80,14 +82,6 @@ Este projeto é distribuído sob a licença MIT. O texto completo está no arqui
 
 ---
 
-## English overview
+## English
 
-GeoCAD Civil is an open-source web CAD and civil engineering tool integrated with QGIS. It runs entirely in the browser. Geometry and earthwork calculations come from a Rust engine compiled to WebAssembly, with formal contracts inspired by Rattle.
-
-Main features: 2D CAD editing, hatches, blocks, external references, technical dimensions, ABNT plot sheets, Delaunay TIN, contours, longitudinal profile, road alignments with circular curves and clothoids, graded pads with benches and daylight, drainage and sewer networks with Manning checks, nested depression hydrology with fill-and-spill, cut and fill earthwork, a 3D terrain viewer, and import and export of QGIS, GeoJSON, DXF, DWG, CSV, LAS and LAZ.
-
-Hydrology follows the published approach of Qiusheng Wu's lidar-rs project and the EarthArXiv paper by Wu, Lane, Prenger and Zhang (DOI 10.31223/X5PN9K). The algorithms were reimplemented in this MIT engine; see NOTICE.
-
-Live app: [https://geografia.lat/geocad/](https://geografia.lat/geocad/)
-
-Copyright (c) 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. License: MIT. See [LICENSE](LICENSE).
+The full English documentation is in [README.en.md](README.en.md).

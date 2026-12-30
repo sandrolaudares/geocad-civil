@@ -1,4 +1,6 @@
 import "./styles.css";
+import { initLang, setLang, t, type Lang } from "./i18n";
+import { localizeError } from "./i18n/errors";
 import geometrySrc from "../rattle-core/geometry.rattle?raw";
 import tinSrc from "../rattle-core/tin.rattle?raw";
 import earthworkSrc from "../rattle-core/earthwork.rattle?raw";
@@ -120,18 +122,9 @@ let redoStack: string[] = [];
 let currentLayer = "0";
 let nanCount = 0;
 
-const hints: Record<number, string> = {
-  1: "Desenho CAD 2D: use as ferramentas ou digite L, PL, POL, C, R, PT. OSNAP e Ortho ficam na barra inferior.",
-  2: "Topografia: importe CSV ou clique em Gerar malha TIN. A cota sob o cursor aparece na barra de status.",
-  3: "Curvas de nível: escolha o intervalo e gere as isolinhas. As mestras saem mais escuras e cotadas.",
-  4: "Alinhamento: selecione o eixo e gere o perfil. Clique no gráfico para ajustar o greide.",
-  5: "Corte e aterro: selecione o platô, informe a cota Z, ou use o greide do eixo.",
-  6: "Visão 3D: orbite com o mouse e ajuste o exagero vertical no painel.",
-  7: "Exporte GeoJSON, DXF ou o pacote QGIS. O SRC escolhido vai nos arquivos.",
-  8: "Projeto viário: marque os PIs, ajuste o greide e calcule o corredor, as seções e o diagrama de Bruckner.",
-  9: "Platô e redes: calcule banquetas e daylight, marque PV e BL e confira Manning, recobrimento e quantitativos.",
-  10: "Hidrologia: detecte depressões aninhadas, simule fill-and-spill e condicione o MDT com breach ou queima de bueiro.",
-};
+function stepHint(current: number): string {
+  return t(`hint.${current}`);
+}
 
 function $(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -142,7 +135,7 @@ function $(id: string): HTMLElement {
 function toast(message: string): void {
   const el = $("toast");
   el.hidden = false;
-  el.textContent = message;
+  el.textContent = localizeError(message);
   window.setTimeout(() => {
     el.hidden = true;
   }, 6000);
@@ -275,18 +268,37 @@ function updateCoords(): void {
   $("coords").textContent = `X ${fmt(cursor.x, 3)} ${unit}   Y ${fmt(cursor.y, 3)} ${unit}   Z ${zText}`;
 }
 
+const LAYER_LABEL_KEYS: Record<string, string> = {
+  LOTES: "layer.lots",
+  EIXO: "layer.axis",
+  PONTOS: "layer.points",
+  CURVAS: "layer.contours",
+  PLATO: "layer.pad",
+  ESTACAS: "layer.stations",
+  COTAS: "layer.dims",
+  HACHURA: "layer.hatch",
+  BLOCOS: "layer.blocks",
+  CORREDOR: "layer.corridor",
+  REDE: "layer.network",
+};
+
+function layerLabel(name: string): string {
+  const key = LAYER_LABEL_KEYS[name];
+  return key ? t(key) : name;
+}
+
 function renderLayers(): void {
   const host = $("layers");
   host.innerHTML = project.layers
     .map(
       (layer) => `
       <div class="layer" data-layer="${layer.name}">
-        <input type="checkbox" data-vis ${layer.visible ? "checked" : ""} title="Visível" />
-        <input type="checkbox" data-lock ${layer.locked ? "checked" : ""} title="Bloqueada" />
-        <span>${layer.name}</span>
+        <input type="checkbox" data-vis ${layer.visible ? "checked" : ""} title="${t("layers.visible")}" />
+        <input type="checkbox" data-lock ${layer.locked ? "checked" : ""} title="${t("layers.locked")}" />
+        <span>${layerLabel(layer.name)}</span>
         <input type="color" data-color value="${layer.color}" />
         <input type="number" data-width min="0.4" max="6" step="0.2" value="${layer.width}" />
-        <button type="button" data-del title="Apagar camada">×</button>
+        <button type="button" data-del title="${t("layers.delete")}">×</button>
       </div>`,
     )
     .join("");
@@ -295,10 +307,10 @@ function renderLayers(): void {
 function renderPoints(): void {
   const host = $("points-table");
   if (!project.points.length) {
-    host.innerHTML = `<p class="hint" style="padding:8px">Nenhum ponto. Importe CSV ou use a ferramenta PT.</p>`;
+    host.innerHTML = `<p class="hint" style="padding:8px">${t("points.empty")}</p>`;
     return;
   }
-  host.innerHTML = `<table><thead><tr><th>ID</th><th>X</th><th>Y</th><th>Z</th><th>Desc.</th></tr></thead><tbody>
+  host.innerHTML = `<table><thead><tr><th>ID</th><th>X</th><th>Y</th><th>Z</th><th>${t("points.desc")}</th></tr></thead><tbody>
     ${project.points
       .map(
         (p, i) =>
@@ -313,7 +325,7 @@ function refreshMemorial(): void {
   const ring = entity ? closedRing(entity) : null;
   if (!ring) {
     memorial = null;
-    $("memorial").innerHTML = `<p class="hint">Clique em um lote ou polígono fechado para ver área, perímetro e azimutes.</p>`;
+    $("memorial").innerHTML = `<p class="hint">${t("memorial.empty")}</p>`;
     return;
   }
   try {
@@ -323,10 +335,10 @@ function refreshMemorial(): void {
     ).length;
     $("memorial").innerHTML = `
       <div class="stats">
-        Área <strong>${fmt(memorial.area, 2)} m²</strong> · <strong>${fmt(memorial.hectares, 4)} ha</strong><br />
-        Perímetro <strong>${fmt(memorial.perimeter, 2)} m</strong>
+        ${t("memorial.area")} <strong>${fmt(memorial.area, 2)} m²</strong> · <strong>${fmt(memorial.hectares, 4)} ha</strong><br />
+        ${t("memorial.perimeter")} <strong>${fmt(memorial.perimeter, 2)} m</strong>
       </div>
-      <div class="table-wrap"><table><thead><tr><th>V</th><th>X</th><th>Y</th><th>Lado</th><th>Azimute</th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>V</th><th>X</th><th>Y</th><th>${t("memorial.side")}</th><th>${t("memorial.azimuth")}</th></tr></thead><tbody>
       ${memorial.vertices
         .map((v, i) => {
           const side = memorial!.sides[i];
@@ -334,28 +346,28 @@ function refreshMemorial(): void {
         })
         .join("")}
       </tbody></table></div>
-      <button type="button" id="btn-memorial-csv">Exportar memorial CSV</button>`;
+      <button type="button" id="btn-memorial-csv">${t("memorial.csv")}</button>`;
     $("btn-memorial-csv").addEventListener("click", () => {
       if (!memorial) return;
       downloadText(memorialCsv(memorial.vertices, memorial.sides), "memorial.csv", "text/csv");
     });
   } catch (err) {
     memorial = null;
-    $("memorial").innerHTML = `<p class="hint">${err instanceof Error ? err.message : "memorial indisponível"}</p>`;
+    $("memorial").innerHTML = `<p class="hint">${localizeError(err instanceof Error ? err.message : t("memorial.fail"))}</p>`;
   }
 }
 
 function renderStats(): void {
   const bits: string[] = [];
-  if (tin) bits.push(`TIN: <strong>${tin.validTriangles}</strong> triângulos · cotas ${fmt(tin.minZ, 2)} a ${fmt(tin.maxZ, 2)} m`);
-  if (contours.length) bits.push(`Curvas: <strong>${contours.length}</strong> isolinhas`);
-  if (profile) bits.push(`Eixo: <strong>${fmt(profile.length, 2)} m</strong> · ${profile.samples.length} estacas`);
+  if (tin) bits.push(t("civil.tinStats", { n: tin.validTriangles, min: fmt(tin.minZ, 2), max: fmt(tin.maxZ, 2) }));
+  if (contours.length) bits.push(t("civil.contourStats", { n: contours.length }));
+  if (profile) bits.push(t("civil.axisStats", { len: fmt(profile.length, 2), n: profile.samples.length }));
   if (earthwork) {
-    bits.push(`Corte <strong>${fmt(earthwork.cut, 1)} m³</strong>`);
-    bits.push(`Aterro <strong>${fmt(earthwork.fill, 1)} m³</strong>`);
-    bits.push(`Saldo <strong>${fmt(earthwork.net, 1)} m³</strong>`);
+    bits.push(t("civil.cut", { n: fmt(earthwork.cut, 1) }));
+    bits.push(t("civil.fill", { n: fmt(earthwork.fill, 1) }));
+    bits.push(t("civil.net", { n: fmt(earthwork.net, 1) }));
   }
-  $("civil-stats").innerHTML = bits.join("<br />") || "Gere a malha para começar o modelo do terreno.";
+  $("civil-stats").innerHTML = bits.join("<br />") || t("civil.empty");
   const zInput = document.querySelector<HTMLInputElement>("#plateau-z");
   if (zInput && project.plateauZ != null && !zInput.value) zInput.value = String(project.plateauZ);
 }
@@ -433,7 +445,7 @@ function renderProfile(): void {
       return `<tr><td>${formatStation(s.station)}</td><td>${s.terrainZ == null ? "—" : fmt(s.terrainZ, 2)}</td><td>${design == null ? "—" : fmt(design, 2)}</td><td>${depth == null ? "—" : fmt(depth, 2)}</td></tr>`;
     })
     .join("");
-  $("profile-table").innerHTML = `<table><thead><tr><th>Estaca</th><th>Terreno</th><th>Greide</th><th>Corte+/Aterro−</th></tr></thead><tbody>${rows}</tbody></table>`;
+  $("profile-table").innerHTML = `<table><thead><tr><th>${t("th.station")}</th><th>${t("th.terrain")}</th><th>${t("th.grade")}</th><th>${t("th.cutFill")}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function gradeAtLocal(station: number): number | null {
@@ -469,7 +481,7 @@ function renderAll(): void {
   renderStats();
   renderProfile();
   refreshMemorial();
-  $("step-hint").textContent = hints[step] ?? "";
+  $("step-hint").textContent = stepHint(step);
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.classList.toggle("active", Number(btn.dataset.step) === step);
   });
@@ -487,10 +499,10 @@ function generateTin(): void {
     tin = engine.triangulate(surveyXYZ());
     showTin = true;
     nanCount = 0;
-    toast(`Malha TIN gerada: ${tin.validTriangles} triângulos.`);
+    toast(t("tin.done", { n: tin.validTriangles }));
     renderAll();
   } catch (err) {
-    toast(err instanceof Error ? err.message : "não foi possível gerar a TIN");
+    toast(err instanceof Error ? err.message : t("tin.fail"));
   }
 }
 
@@ -502,17 +514,17 @@ function generateContours(): void {
     contours = engine.contours(surveyXYZ(), interval);
     showContours = true;
     showTin = true;
-    toast(`${contours.length} curvas de nível geradas.`);
+    toast(t("contour.done", { n: contours.length }));
     renderAll();
   } catch (err) {
-    toast(err instanceof Error ? err.message : "não foi possível gerar as curvas");
+    toast(err instanceof Error ? err.message : t("contour.fail"));
   }
 }
 
 function generateProfile(): void {
   const axis = axisEntity();
   if (!axis || axis.pts.length < 2) {
-    toast("Selecione ou desenhe um eixo com a polilinha.");
+    toast(t("profile.needAxis"));
     return;
   }
   project.alignmentId = axis.id;
@@ -522,10 +534,10 @@ function generateProfile(): void {
     if (!tin) tin = engine.triangulate(surveyXYZ());
     profile = engine.profile(surveyXYZ(), axis.pts, stepM);
     if (!project.grade.length) resetGrade();
-    toast(`Perfil gerado com ${profile.samples.length} estacas.`);
+    toast(t("profile.done", { n: profile.samples.length }));
     renderAll();
   } catch (err) {
-    toast(err instanceof Error ? err.message : "não foi possível gerar o perfil");
+    toast(err instanceof Error ? err.message : t("profile.fail"));
   }
 }
 
@@ -546,14 +558,14 @@ function runEarthwork(useGrade: boolean): void {
     : plateauEntity();
   const ring = poly ? closedRing(poly) : null;
   if (!ring) {
-    toast("Selecione um polígono de platô ou carregue um exemplo.");
+    toast(t("earth.needPad"));
     return;
   }
   try {
     if (!tin) tin = engine.triangulate(surveyXYZ());
     if (useGrade) {
       const axis = axisEntity();
-      if (!axis) throw new Error("não há eixo para o greide");
+      if (!axis) throw new Error(t("earth.needAxis"));
       if (!profile) profile = engine.profile(surveyXYZ(), axis.pts, project.stationStep);
       if (!project.grade.length) resetGrade();
       earthwork = engine.earthwork({
@@ -565,19 +577,19 @@ function runEarthwork(useGrade: boolean): void {
       });
     } else {
       const z = Number((document.querySelector("#plateau-z") as HTMLInputElement).value);
-      if (!Number.isFinite(z)) throw new Error("informe a cota Z do platô");
+      if (!Number.isFinite(z)) throw new Error(t("earth.needZ"));
       project.plateauZ = z;
       project.plateauId = poly!.id;
       earthwork = engine.earthwork({ points: surveyXYZ(), polygon: ring, z, cell: 4 });
     }
     if (earthwork.cut < 0 || earthwork.fill < 0 || Math.abs(earthwork.net - (earthwork.cut - earthwork.fill)) > 1e-4) {
-      throw new Error("contrato de volume violado");
+      throw new Error(t("earth.contract"));
     }
     showHeat = true;
-    toast(`Corte ${fmt(earthwork.cut, 1)} m³ · Aterro ${fmt(earthwork.fill, 1)} m³`);
+    toast(t("earth.done", { cut: fmt(earthwork.cut, 1), fill: fmt(earthwork.fill, 1) }));
     renderAll();
   } catch (err) {
-    toast(err instanceof Error ? err.message : "falha no cálculo de volumes");
+    toast(err instanceof Error ? err.message : t("earth.fail"));
   }
 }
 
@@ -590,10 +602,88 @@ function open3d(): void {
     terrain.setVisible(true);
     terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null, siteGrade(), hydroOverlay());
     if (!view3dHost.querySelector("canvas")) {
-      toast("A visão 3D precisa de WebGL neste navegador.");
+      toast(t("view3d.needGl"));
     }
   } catch (err) {
-    toast(err instanceof Error ? err.message : "visão 3D indisponível");
+    toast(err instanceof Error ? err.message : t("view3d.fail"));
+  }
+}
+
+const SAMPLE_NAMES: Record<string, string[]> = {
+  serra: ["Loteamento Serra Verde"],
+  mg: ["Trecho Rodoviário MG-010"],
+  parque: ["Rodovia Vicinal — Estrada do Parque (600 m)", "Rodovia Vicinal — Estrada do Parque"],
+  industrial: ["Loteamento Completo — Platô Industrial + Rede de Drenagem"],
+  bacias: ["Bacias Aninhadas — Depressões e Fill-Spill"],
+};
+
+const SAMPLE_LABELS: [string, string][] = [
+  ["Eixo da via", "label.axis"],
+  ["Platô da edificação", "label.padBuilding"],
+  ["Edificação A", "label.buildingA"],
+  ["Edificação B", "label.buildingB"],
+  ["Eixo MG-010", "label.axisMg"],
+  ["Faixa de terraplenagem", "label.earthStrip"],
+  ["Eixo pelos PIs", "label.axisPi"],
+  ["Platô industrial", "label.padIndustrial"],
+  ["Acesso", "label.access"],
+];
+
+function sampleKindOf(name: string): string | null {
+  for (const [kind, names] of Object.entries(SAMPLE_NAMES)) {
+    if (names.includes(name)) return kind;
+    if (name === t(`sample.${kind}.name`) || name === t(`sample.${kind}.short`)) return kind;
+  }
+  // Also match the other language by comparing against both catalogs through known English names.
+  const english: Record<string, string[]> = {
+    serra: ["Serra Verde Subdivision"],
+    mg: ["MG-010 Highway Segment"],
+    parque: ["Local Road — Park Road (600 m)", "Local Road — Park Road"],
+    industrial: ["Complete Subdivision — Industrial Pad + Drainage Network"],
+    bacias: ["Nested Basins — Depressions and Fill-Spill"],
+  };
+  for (const [kind, names] of Object.entries(english)) {
+    if (names.includes(name)) return kind;
+  }
+  return null;
+}
+
+function localizeLoadedProject(): void {
+  const kind = sampleKindOf(project.name) ?? sampleKindOf(project.sheet.projectName);
+  if (kind) {
+    project.name = t(`sample.${kind}.name`);
+    project.sheet.projectName = kind === "parque" ? t("sample.parque.project") : t(`sample.${kind}.name`);
+    if (kind === "parque") project.sheet.notes = t("sample.parque.notes");
+    if (kind === "industrial") project.sheet.notes = t("sample.industrial.notes");
+    if (kind === "bacias") project.sheet.notes = t("sample.bacias.notes");
+  }
+  const labelMap = new Map<string, string>();
+  for (const [ptLabel, key] of SAMPLE_LABELS) {
+    labelMap.set(ptLabel, t(key));
+  }
+  // English originals, so a second switch still finds the label.
+  const englishLabels: Record<string, string> = {
+    "Road axis": "label.axis",
+    "Building pad": "label.padBuilding",
+    "Building A": "label.buildingA",
+    "Building B": "label.buildingB",
+    "MG-010 axis": "label.axisMg",
+    "Earthwork strip": "label.earthStrip",
+    "Axis through PIs": "label.axisPi",
+    "Industrial pad": "label.padIndustrial",
+    Access: "label.access",
+  };
+  for (const [enLabel, key] of Object.entries(englishLabels)) labelMap.set(enLabel, t(key));
+  for (const entity of project.entities) {
+    if (!entity.name) continue;
+    const lot = /^(Lote|Lot) (\d+)$/.exec(entity.name);
+    if (lot) entity.name = t("label.lot", { n: lot[2] });
+    else if (labelMap.has(entity.name)) entity.name = labelMap.get(entity.name)!;
+  }
+  for (const point of project.points) {
+    if (point.desc === "EIXO" || point.desc === "AXIS") point.desc = t("desc.axis");
+    if (point.desc === "FAIXA" || point.desc === "STRIP") point.desc = t("desc.strip");
+    if (point.desc === "MDT" || point.desc === "DEM") point.desc = t("desc.dem");
   }
 }
 
@@ -603,6 +693,7 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
   clearSiteResult();
   clearHydroResult();
   project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : loteamentoIndustrial();
+  localizeLoadedProject();
   tin = null;
   contours = [];
   profile = null;
@@ -625,7 +716,7 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
       (document.querySelector("#plateau-z") as HTMLInputElement).value = String(project.plateauZ);
     }
   } catch (err) {
-    toast(err instanceof Error ? err.message : "exemplo carregado sem malha");
+    toast(err instanceof Error ? err.message : t("sample.noTin"));
   }
   viewport.resize();
   viewport.fit(project);
@@ -640,9 +731,9 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
         if (focus.length >= 2) viewport.fitPoints(focus);
         else viewport.fit(project);
         renderAll();
-        toast(`${project.name} carregado.`);
+        toast(t("sample.loaded", { name: project.name }));
       })
-      .catch((err) => toast(err instanceof Error ? err.message : "não foi possível calcular o platô e a rede"));
+      .catch((err) => toast(err instanceof Error ? err.message : t("sample.siteFail")));
     return;
   }
   if (kind === "bacias") {
@@ -652,9 +743,9 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
         viewport.resize();
         viewport.fit(project);
         renderAll();
-        toast(`${project.name} carregado.`);
+        toast(t("sample.loaded", { name: project.name }));
       })
-      .catch((err) => toast(err instanceof Error ? err.message : "não foi possível calcular a hidrologia"));
+      .catch((err) => toast(err instanceof Error ? err.message : t("sample.hydroFail")));
     return;
   }
   if (kind === "parque") {
@@ -664,12 +755,12 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
         viewport.resize();
         viewport.fit(project);
         renderAll();
-        toast(`${project.name} carregado.`);
+        toast(t("sample.loaded", { name: project.name }));
       })
-      .catch((err) => toast(err instanceof Error ? err.message : "não foi possível calcular o corredor"));
+      .catch((err) => toast(err instanceof Error ? err.message : t("sample.roadFail")));
     return;
   }
-  toast(`${project.name} carregado.`);
+  toast(t("sample.loaded", { name: project.name }));
 }
 
 function finishDraft(closed: boolean): void {
@@ -749,7 +840,7 @@ function phase1Host(): Phase1Host {
 }
 
 function offsetSelected(): void {
-  void applyOffset(phase1Host()).catch((err) => toast(err instanceof Error ? err.message : "offset falhou"));
+  void applyOffset(phase1Host()).catch((err) => toast(err instanceof Error ? err.message : t("offset.fail")));
 }
 
 function offsetPolyline(pts: XY[], dist: number, closed: boolean): XY[] {
@@ -832,7 +923,7 @@ function applyCommand(raw: string): void {
     acceptPoint({ x, y });
     return;
   }
-  toast("Comando não reconhecido. Use L, PL, POL, C, R, PT, M, O ou uma coordenada.");
+  toast(t("cmd.unknown"));
 }
 
 function acceptPoint(world: XY): void {
@@ -846,7 +937,7 @@ function acceptPoint(world: XY): void {
     else {
       measure = { a: measureStart, b: world };
       const m = engine.measure(measure.a, measure.b);
-      toast(`Distância ${fmt(m.distance, 3)} m · Azimute ${azimuthDms(m.azimuth)}`);
+      toast(t("measure.done", { d: fmt(m.distance, 3), az: azimuthDms(m.azimuth) }));
       measureStart = null;
     }
     redraw();
@@ -1053,17 +1144,17 @@ function bind(): void {
         const panel = document.getElementById("road-panel");
         if (panel) panel.hidden = false;
         if (project.road.pis.length >= 2) {
-          computeRoad().catch((err) => toast(err instanceof Error ? err.message : "falha no projeto viário"));
+          computeRoad().catch((err) => toast(err instanceof Error ? err.message : t("road.failStep")));
         } else renderAll();
       } else if (step === 9) {
         const panel = document.getElementById("site-panel");
         if (panel) panel.hidden = false;
         if (project.site.pad || project.site.pipes.length) {
-          computeSite().catch((err) => toast(err instanceof Error ? err.message : "falha no platô ou na rede"));
+          computeSite().catch((err) => toast(err instanceof Error ? err.message : t("site.failStep")));
         } else renderAll();
       } else if (step === 10) {
         if (project.points.length >= 3 && !hydroResult()) {
-          computeHydro("simulate").catch((err) => toast(err instanceof Error ? err.message : "falha na hidrologia"));
+          computeHydro("simulate").catch((err) => toast(err instanceof Error ? err.message : t("hydro.fail")));
         } else renderAll();
       } else renderAll();
     });
@@ -1140,7 +1231,7 @@ function bind(): void {
     if (!btn) return;
     const name = row.dataset.layer!;
     if (["0", "TIN", "CURVAS"].includes(name)) {
-      toast("Essa camada de base não pode ser apagada.");
+      toast(t("layer.protected"));
       return;
     }
     pushUndo();
@@ -1214,7 +1305,7 @@ function bind(): void {
         const used = await importHydroFile(file);
         if (used) {
           await computeHydro("simulate", true);
-          toast(`${file.name} importado.`);
+          toast(t("import.done", { name: file.name }));
           (ev.target as HTMLInputElement).value = "";
           return;
         }
@@ -1243,9 +1334,9 @@ function bind(): void {
       tin = null;
       viewport.fit(project);
       renderAll();
-      toast(`${file.name} importado.`);
+      toast(t("import.done", { name: file.name }));
     } catch (err) {
-      toast(err instanceof Error ? err.message : "falha na importação");
+      toast(err instanceof Error ? err.message : t("import.fail"));
     }
     (ev.target as HTMLInputElement).value = "";
   });
@@ -1411,42 +1502,78 @@ function updateRattleBadges(): void {
   const valid = tin ? tin.validTriangles === tin.triangles.length : false;
   const conserved = earthwork ? earthwork.conserved && Math.abs(earthwork.net - (earthwork.cut - earthwork.fill)) < 1e-4 : false;
   const items = [
-    nanCount === 0 ? "0 NaN detectados" : `${nanCount} NaN detectados`,
-    tin ? (valid ? "100% triângulos válidos" : "triângulos pendentes") : "TIN ainda não gerada",
+    nanCount === 0 ? t("rattle.nan0") : t("rattle.nanN", { n: nanCount }),
+    tin ? (valid ? t("rattle.tinOk") : t("rattle.tinPending")) : t("rattle.tinNone"),
     earthwork
       ? conserved
-        ? "Conservação de volume corte/aterro verificada"
-        : "Conservação de volume pendente"
-      : "Volume ainda não calculado",
-    engine.kind === "rust-wasm" ? "Motor Rust/WASM ativo" : "Motor TypeScript de reserva",
-    roadResult()?.corridor ? "Corredor com offset fechado e raio mínimo conferido" : "Corredor ainda não calculado",
-    siteGrade() ? "Platô com taludes positivos e daylight fechado" : "Platô ainda não calculado",
-    siteNetwork() ? (siteNetwork()?.checksOk ? "Rede com recobrimento, Manning e tensão trativa conferidos" : "Rede calculada com verificação pendente") : "Rede ainda não calculada",
-    project.sheet.scale > 0 ? "Escala ABNT da viewport válida" : "Escala ABNT pendente",
-    project.entities.some((e) => e.kind === "hatch") ? "Hachura em polígono fechado verificada" : "Hachura ainda não aplicada",
+        ? t("rattle.volOk")
+        : t("rattle.volPending")
+      : t("rattle.volNone"),
+    engine.kind === "rust-wasm" ? t("engine.wasm") : t("engine.fallback"),
+    roadResult()?.corridor ? t("rattle.roadOk") : t("rattle.roadNone"),
+    siteGrade() ? t("rattle.padOk") : t("rattle.padNone"),
+    siteNetwork() ? (siteNetwork()?.checksOk ? t("rattle.netOk") : t("rattle.netPending")) : t("rattle.netNone"),
+    project.sheet.scale > 0 ? t("rattle.scaleOk") : t("rattle.scalePending"),
+    project.entities.some((e) => e.kind === "hatch") ? t("rattle.hatchOk") : t("rattle.hatchNone"),
   ];
+  const pending = new Set([
+    t("rattle.tinPending"),
+    t("rattle.tinNone"),
+    t("rattle.volPending"),
+    t("rattle.volNone"),
+    t("engine.fallback"),
+    t("rattle.roadNone"),
+    t("rattle.padNone"),
+    t("rattle.netPending"),
+    t("rattle.netNone"),
+    t("rattle.scalePending"),
+    t("rattle.hatchNone"),
+  ]);
   $("rattle-badges").innerHTML = items
-    .map((text) => `<span class="${text.includes("pendente") || text.includes("reserva") || text.startsWith("TIN ainda") || text.startsWith("Volume") ? "warn" : ""}">${text}</span>`)
+    .map((text) => `<span class="${pending.has(text) || (nanCount > 0 && text === t("rattle.nanN", { n: nanCount })) ? "warn" : ""}">${text}</span>`)
     .join("");
 }
 
 function fillCrs(): void {
-  const options = CRS_OPTIONS.map((c) => `<option value="${c.id}">${c.label} (${c.id})</option>`).join("");
+  const options = CRS_OPTIONS.map((c) => {
+    const label = c.id === "EPSG:4326" ? t("crs.degrees") : c.label;
+    return `<option value="${c.id}">${label} (${c.id})</option>`;
+  }).join("");
   (document.querySelector("#crs") as HTMLSelectElement).innerHTML = options;
   (document.querySelector("#export-crs") as HTMLSelectElement).innerHTML = options;
 }
 
-async function boot(): Promise<void> {
-  fillCrs();
-  engine = await loadEngine();
+function refreshEngineBadge(): void {
   const badge = $("engine-badge");
   if (engine.kind === "rust-wasm") {
-    badge.textContent = "Motor Rust/WASM ativo";
+    badge.textContent = t("engine.wasm");
     badge.classList.remove("fallback");
   } else {
-    badge.textContent = "Motor TypeScript (reserva)";
+    badge.textContent = t("engine.fallback");
     badge.classList.add("fallback");
   }
+}
+
+function bindLanguage(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const lang = (btn.dataset.lang === "en" ? "en" : "pt") as Lang;
+      setLang(lang);
+      localizeLoadedProject();
+      fillCrs();
+      refreshEngineBadge();
+      renderAll();
+      if (!$("rattle-modal").hidden) updateRattleBadges();
+    });
+  });
+}
+
+async function boot(): Promise<void> {
+  initLang();
+  bindLanguage();
+  fillCrs();
+  engine = await loadEngine();
+  refreshEngineBadge();
   bind();
   viewport.resize();
   renderAll();

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { hypsometric } from "./format";
 import type { ContourLine, Entity, TinResult } from "./types";
+import { t } from "./i18n";
 
 export class TerrainView {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -37,7 +38,7 @@ export class TerrainView {
       this.ready = true;
       return true;
     } catch {
-      this.host.innerHTML = `<p class="hint" style="padding:16px">A visão 3D precisa de WebGL neste navegador.</p>`;
+      this.host.innerHTML = `<p class="hint" style="padding:16px">${t("view3d.needGl")}</p>`;
       return false;
     }
   }

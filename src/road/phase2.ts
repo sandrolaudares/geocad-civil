@@ -2,6 +2,7 @@ import { downloadBlob, downloadText, fmt, formatDnitStation } from "../format";
 import { buildPdf, pdfText } from "../io/pdf";
 import type { Project, RoadAssembly, RoadPi, RoadPiv, XY, XYZ } from "../types";
 import { roadDesign, type RoadResult, type RoadSection } from "./engine";
+import { t } from "../i18n";
 
 export interface RoadOverlay {
   center: XY[];
@@ -124,8 +125,8 @@ function curveDxf(): string {
     lines.push("0", "TEXT", "8", "CURVAS", "10", "0", "20", String(y), "40", "2.5", "1", value);
     y -= 4;
   };
-  text("Tabela de Curvas Horizontais");
-  text("PI  Tipo  R  Delta  T  D  E  Ls  PC  PT");
+  text(t("road.curveTitle"));
+  text(`PI  ${t("th.kindCurve")}  R  Delta  T  D  E  Ls  PC  PT`);
   for (const c of result?.alignment.curves ?? []) {
     text(
       `${c.pi}  ${c.kind}  ${c.radius.toFixed(2)}  ${c.deltaDeg.toFixed(3)}  ${c.tangent.toFixed(2)}  ${c.length.toFixed(2)}  ${c.external.toFixed(2)}  ${c.lsIn.toFixed(1)}/${c.lsOut.toFixed(1)}  ${formatDnitStation(c.pc)}  ${formatDnitStation(c.pt)}`,
@@ -143,7 +144,7 @@ function curveDxf(): string {
 }
 
 function curvePdf(): Uint8Array {
-  const cmds = [pdfText(36, 560, 14, "Tabela de Curvas Horizontais"), pdfText(36, 542, 9, host?.project().name ?? "GeoCAD Civil")];
+  const cmds = [pdfText(36, 560, 14, t("road.curveTitle")), pdfText(36, 542, 9, host?.project().name ?? "GeoCAD Civil")];
   let y = 520;
   cmds.push(pdfText(36, y, 8, "PI   Tipo        R        Delta      T        D        E       Ls      PC        PT"));
   y -= 14;
@@ -158,7 +159,7 @@ function curvePdf(): Uint8Array {
     );
     y -= 12;
   }
-  cmds.push(pdfText(36, 28, 8, "© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT"));
+  cmds.push(pdfText(36, 28, 8, `© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · ${t("sheet.license")}`));
   return buildPdf({ widthMm: 297, heightMm: 210, commands: cmds });
 }
 
@@ -224,27 +225,27 @@ function renderTables(): void {
         `<tr data-pi="${i}"><td>${i}</td><td><input data-k="x" value="${p.x}" /></td><td><input data-k="y" value="${p.y}" /></td><td><input data-k="radius" value="${p.radius}" /></td><td><input data-k="lsIn" value="${p.lsIn}" /></td><td><input data-k="lsOut" value="${p.lsOut}" /></td></tr>`,
     )
     .join("");
-  $("pi-table").innerHTML = `<table><thead><tr><th>PI</th><th>X</th><th>Y</th><th>R</th><th>Ls ent.</th><th>Ls saí.</th></tr></thead><tbody>${piRows}</tbody></table>`;
+  $("pi-table").innerHTML = `<table><thead><tr><th>PI</th><th>X</th><th>Y</th><th>R</th><th>${t("th.lsIn")}</th><th>${t("th.lsOut")}</th></tr></thead><tbody>${piRows}</tbody></table>`;
   const pivRows = project.road.pivs
     .map(
       (p, i) =>
         `<tr data-piv="${i}"><td><input data-k="station" value="${p.station}" /></td><td><input data-k="z" value="${p.z}" /></td><td><input data-k="lv" value="${p.lv}" /></td></tr>`,
     )
     .join("");
-  $("piv-table").innerHTML = `<table><thead><tr><th>Estaca (m)</th><th>Cota</th><th>Lv</th></tr></thead><tbody>${pivRows}</tbody></table>`;
+  $("piv-table").innerHTML = `<table><thead><tr><th>${t("th.stationM")}</th><th>${t("th.elev")}</th><th>Lv</th></tr></thead><tbody>${pivRows}</tbody></table>`;
   writeAssembly(project.road.assembly);
   const curves = result?.alignment.curves ?? [];
   $("curve-table").innerHTML = curves.length
-    ? `<table><thead><tr><th>PI</th><th>Tipo</th><th>R</th><th>Δ</th><th>T</th><th>D</th><th>E</th><th>Ls</th><th>θs</th><th>p</th><th>k</th><th>PC/TS</th><th>PT/ST</th></tr></thead><tbody>${curves
+    ? `<table><thead><tr><th>PI</th><th>${t("th.kindCurve")}</th><th>R</th><th>Δ</th><th>T</th><th>D</th><th>E</th><th>Ls</th><th>θs</th><th>p</th><th>k</th><th>PC/TS</th><th>PT/ST</th></tr></thead><tbody>${curves
         .map(
           (c) =>
             `<tr><td>${c.pi}</td><td>${c.kind}</td><td>${fmt(c.radius, 2)}</td><td>${fmt(c.deltaDeg, 3)}</td><td>${fmt(c.tangent, 2)}</td><td>${fmt(c.length, 2)}</td><td>${fmt(c.external, 2)}</td><td>${fmt(c.lsIn, 1)}/${fmt(c.lsOut, 1)}</td><td>${fmt(c.thetaInDeg, 2)}/${fmt(c.thetaOutDeg, 2)}</td><td>${fmt(c.shiftIn, 3)}</td><td>${fmt(c.throwIn, 3)}</td><td>${formatDnitStation(c.pc)}</td><td>${formatDnitStation(c.pt)}</td></tr>`,
         )
         .join("")}</tbody></table>`
-    : `<p class="hint">Calcule o alinhamento para ver a tabela de curvas.</p>`;
+    : `<p class="hint">${t("road.needCurves")}</p>`;
   const notes = result?.notes ?? [];
   $("notes-table").innerHTML = notes.length
-    ? `<table><thead><tr><th>Estaca</th><th>TN</th><th>Projeto</th><th>Vermelha</th><th>Borda E</th><th>Borda D</th><th>Offset E</th><th>Offset D</th></tr></thead><tbody>${notes
+    ? `<table><thead><tr><th>${t("th.station")}</th><th>TN</th><th>${t("th.design")}</th><th>${t("th.red")}</th><th>${t("th.edgeL")}</th><th>${t("th.edgeR")}</th><th>${t("th.offL")}</th><th>${t("th.offR")}</th></tr></thead><tbody>${notes
         .map((n) => {
           const red = n.red >= 0 ? `A ${fmt(n.red, 2)}` : `C ${fmt(-n.red, 2)}`;
           return `<tr><td>${formatDnitStation(n.station)}</td><td>${fmt(n.terrainZ, 2)}</td><td>${fmt(n.designZ, 2)}</td><td>${red}</td><td>${fmt(n.leftEdgeOffset, 2)} / ${fmt(n.leftEdgeZ, 2)}</td><td>${fmt(n.rightEdgeOffset, 2)} / ${fmt(n.rightEdgeZ, 2)}</td><td>${fmt(n.leftDayOffset, 2)} / ${fmt(n.leftDayZ, 2)}</td><td>${fmt(n.rightDayOffset, 2)} / ${fmt(n.rightDayZ, 2)}</td></tr>`;
@@ -254,7 +255,7 @@ function renderTables(): void {
   const vols = result?.volumes ?? [];
   const last = vols[vols.length - 1];
   $("volume-table").innerHTML = vols.length
-    ? `<p class="hint">Corte acumulado ${fmt(last.cumCut, 1)} m³ · Aterro acumulado ${fmt(last.cumFill, 1)} m³ · Saldo ${fmt(last.cumCut - last.cumFill * (project.road.assembly.swell || 1), 1)} m³ · Empolamento ${fmt(project.road.assembly.swell, 2)}</p><table><thead><tr><th>Estaca</th><th>Ac</th><th>Aa</th><th>Vc</th><th>Va</th><th>Prism. C</th><th>Prism. A</th><th>Massa</th></tr></thead><tbody>${vols
+    ? `<p class="hint">${t("road.cum", { cut: fmt(last.cumCut, 1), fill: fmt(last.cumFill, 1), net: fmt(last.cumCut - last.cumFill * (project.road.assembly.swell || 1), 1), swell: fmt(project.road.assembly.swell, 2) })}</p><table><thead><tr><th>${t("th.station")}</th><th>Ac</th><th>Aa</th><th>Vc</th><th>Va</th><th>Prism. C</th><th>Prism. A</th><th>Massa</th></tr></thead><tbody>${vols
         .map(
           (v) =>
             `<tr><td>${formatDnitStation(v.station)}</td><td>${fmt(v.cutArea, 2)}</td><td>${fmt(v.fillArea, 2)}</td><td>${fmt(v.cutVol, 1)}</td><td>${fmt(v.fillVol, 1)}</td><td>${fmt(v.prismCut, 1)}</td><td>${fmt(v.prismFill, 1)}</td><td>${fmt(v.mass, 1)}</td></tr>`,
@@ -263,7 +264,7 @@ function renderTables(): void {
     : "";
   const vertical = result?.vertical ?? [];
   $("vertical-table").innerHTML = vertical.length
-    ? `<table><thead><tr><th>PIV</th><th>i1</th><th>i2</th><th>A</th><th>Lv</th><th>K</th><th>PCV</th><th>PTV</th><th>Ponto alto/baixo</th></tr></thead><tbody>${vertical
+    ? `<table><thead><tr><th>PIV</th><th>i1</th><th>i2</th><th>A</th><th>Lv</th><th>K</th><th>PCV</th><th>PTV</th><th>${t("th.highLow")}</th></tr></thead><tbody>${vertical
         .map(
           (c) =>
             `<tr><td>${formatDnitStation(c.pivStation)}</td><td>${fmt(c.i1 * 100, 2)}%</td><td>${fmt(c.i2 * 100, 2)}%</td><td>${fmt(c.aPercent, 2)}%</td><td>${fmt(c.lv, 1)}</td><td>${fmt(c.k, 2)}</td><td>${formatDnitStation(c.pcv)}</td><td>${formatDnitStation(c.ptv)}</td><td>${c.extremumStation == null ? "—" : `${formatDnitStation(c.extremumStation)} / ${fmt(c.extremumZ ?? 0, 2)}`}</td></tr>`,
@@ -448,10 +449,10 @@ function syncAxis(project: Project): void {
 }
 
 export async function computeRoad(showToast = true): Promise<RoadResult> {
-  if (!host) throw new Error("painel viário indisponível");
+  if (!host) throw new Error(t("road.panelMissing"));
   const project = host.project();
   project.road.assembly = readAssembly();
-  if (project.road.pis.length < 2) throw new Error("informe pelo menos 2 PIs");
+  if (project.road.pis.length < 2) throw new Error(t("road.needPi"));
   const points = host.points();
   let pivs = project.road.pivs;
   const first = await roadDesign({
@@ -485,7 +486,7 @@ export async function computeRoad(showToast = true): Promise<RoadResult> {
   renderTables();
   drawRoadCharts();
   host.refresh();
-  if (showToast) host.toast(`Corredor calculado: ${fmt(data.alignment.length, 1)} m, ${data.sections?.length ?? 0} seções.`);
+  if (showToast) host.toast(t("road.done", { len: fmt(data.alignment.length, 1), n: data.sections?.length ?? 0 }));
   return data;
 }
 
@@ -500,7 +501,7 @@ export function placeRoadPi(world: XY): boolean {
   }
   renderTables();
   host.refresh();
-  host.toast(`PI ${pis.length - 1} marcado.`);
+  host.toast(t("road.piMarked", { n: pis.length - 1 }));
   return true;
 }
 
@@ -546,12 +547,12 @@ export function bindRoad(next: RoadHost): void {
   bound = true;
   $("btn-road-calc").addEventListener("click", () => {
     applyTableEdits();
-    computeRoad().catch((err) => host?.toast(err instanceof Error ? err.message : "falha no corredor"));
+    computeRoad().catch((err) => host?.toast(err instanceof Error ? err.message : t("road.fail")));
   });
   $("btn-road-pi").addEventListener("click", () => {
     pickPi = !pickPi;
     $("btn-road-pi").classList.toggle("active", pickPi);
-    host?.toast(pickPi ? "Clique no mapa para marcar os PIs." : "Marcação de PI encerrada.");
+    host?.toast(pickPi ? t("road.pickOn") : t("road.pickOff"));
   });
   $("btn-road-pi-add").addEventListener("click", () => {
     if (!host) return;
