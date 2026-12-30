@@ -1,6 +1,8 @@
+import { locale } from "./i18n";
+
 export function fmt(n: number, digits = 3): string {
   if (!Number.isFinite(n)) return "—";
-  return n.toLocaleString("pt-BR", {
+  return n.toLocaleString(locale(), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
@@ -8,7 +10,7 @@ export function fmt(n: number, digits = 3): string {
 
 export function fmtInt(n: number): string {
   if (!Number.isFinite(n)) return "—";
-  return Math.round(n).toLocaleString("pt-BR");
+  return Math.round(n).toLocaleString(locale());
 }
 
 export function azimuthDms(deg: number): string {
@@ -34,7 +36,7 @@ export function formatDnitStation(meters: number): string {
   const n = Math.floor(abs / 20 + 1e-9);
   let rest = abs - n * 20;
   if (rest >= 19.995) {
-    return `${sign}E${n + 1}+0,00`;
+    return `${sign}E${n + 1}+0${decimal()}00`;
   }
   const whole = Math.floor(rest);
   let cm = Math.round((rest - whole) * 100);
@@ -43,7 +45,11 @@ export function formatDnitStation(meters: number): string {
     whole2 += 1;
     cm = 0;
   }
-  return `${sign}E${n}+${whole2},${String(cm).padStart(2, "0")}`;
+  return `${sign}E${n}+${whole2}${decimal()}${String(cm).padStart(2, "0")}`;
+}
+
+function decimal(): string {
+  return locale() === "en-US" ? "." : ",";
 }
 
 /** Estaqueamento rodoviário brasileiro: 0+020,00 para 20 m. */
@@ -57,7 +63,7 @@ export function formatStation(meters: number): string {
   const cm = Math.round((rest - whole) * 100);
   const whole2 = cm === 100 ? whole + 1 : whole;
   const cm2 = cm === 100 ? 0 : cm;
-  return `${sign}${km}+${String(whole2).padStart(3, "0")},${String(cm2).padStart(2, "0")}`;
+  return `${sign}${km}+${String(whole2).padStart(3, "0")}${decimal()}${String(cm2).padStart(2, "0")}`;
 }
 
 export function niceStep(raw: number): number {

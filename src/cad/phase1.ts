@@ -1,10 +1,11 @@
 import { cadEdit, entitySegments } from "./ops";
-import { BLOCK_LABELS, BUILTIN_BLOCKS, explodeInsert } from "./blocks";
+import { blockLabel, BUILTIN_BLOCKS, explodeInsert } from "./blocks";
 import { parseDwg, exportDwg, exportDxfModern } from "../io/dwg";
 import { exportSheetPdf, drawSheetPreview, fitSheetScale } from "../plot/sheet";
 import type { ContourLine, DimKind, Entity, HatchPattern, Project, TinResult, ToolId, XY } from "../types";
 import { entityById, normalizeProject, uid } from "../types";
 import type { Viewport } from "./viewport";
+import { t } from "../i18n";
 
 export interface Phase1Host {
   project: () => Project;
@@ -61,7 +62,7 @@ function replaceEntity(host: Phase1Host, id: string, next: Entity[]): void {
 export async function applyOffset(host: Phase1Host): Promise<void> {
   const entity = selected(host);
   if (!entity) {
-    host.toast("Selecione a geometria para o offset.");
+    host.toast(t("cad.offsetNeed"));
     return;
   }
   const dist = num("offset-dist", 2);
@@ -89,13 +90,13 @@ export async function applyOffset(host: Phase1Host): Promise<void> {
     });
   }
   host.renderAll();
-  host.toast("Offset criado.");
+  host.toast(t("cad.offsetDone"));
 }
 
 async function trimAt(host: Phase1Host, world: XY): Promise<void> {
   const hit = host.viewport.hitEntity(world, host.project());
   if (!hit || (hit.kind !== "line" && hit.kind !== "polyline")) {
-    host.toast("Clique no trecho da linha que deve ser cortado.");
+    host.toast(t("cad.trimNeed"));
     return;
   }
   const target = hit.kind === "line" ? { a: hit.pts[0], b: hit.pts[1] } : nearestSegment(hit.pts, world, false);
@@ -113,13 +114,13 @@ async function trimAt(host: Phase1Host, world: XY): Promise<void> {
   );
   host.setSelectedId(null);
   host.renderAll();
-  host.toast("Trecho cortado.");
+  host.toast(t("cad.trimDone"));
 }
 
 async function extendAt(host: Phase1Host, world: XY): Promise<void> {
   const hit = host.viewport.hitEntity(world, host.project(), 14);
   if (!hit || hit.pts.length < 2) {
-    host.toast("Clique perto da ponta que deve ser estendida.");
+    host.toast(t("cad.extendNeed"));
     return;
   }
   const target = hit.kind === "line" ? { a: hit.pts[0], b: hit.pts[hit.pts.length - 1] } : nearestSegment(hit.pts, world, hit.kind === "polygon");
@@ -138,7 +139,7 @@ async function extendAt(host: Phase1Host, world: XY): Promise<void> {
     else hit.pts[hit.pts.length - 1] = result.b;
   }
   host.renderAll();
-  host.toast("Segmento estendido.");
+  host.toast(t("cad.extendDone"));
 }
 
 function nearestSegment(pts: XY[], world: XY, closed: boolean): { a: XY; b: XY } {
@@ -166,13 +167,13 @@ function distToSeg(p: XY, a: XY, b: XY): number {
 async function filletOrChamfer(host: Phase1Host, world: XY, mode: "fillet" | "chamfer"): Promise<void> {
   const hit = host.viewport.hitEntity(world, host.project());
   if (!hit || hit.kind !== "line") {
-    host.toast("Selecione duas linhas.");
+    host.toast(t("cad.needTwo"));
     return;
   }
   if (!filletFirst) {
     filletFirst = hit;
     host.setSelectedId(hit.id);
-    host.toast(mode === "fillet" ? "Selecione a segunda linha da concordância." : "Selecione a segunda linha do chanfro.");
+    host.toast(mode === "fillet" ? t("cad.filletSecond") : t("cad.chamferSecond"));
     host.renderAll();
     return;
   }
@@ -197,7 +198,7 @@ async function filletOrChamfer(host: Phase1Host, world: XY, mode: "fillet" | "ch
     if (result.arc?.length) {
       host.project().entities.push({ id: uid("ent"), kind: "arc", layer: first.layer, pts: result.arc, radius });
     }
-    host.toast(radius === 0 ? "Canto vivo criado." : "Concordância criada.");
+    host.toast(radius === 0 ? t("cad.corner") : t("cad.filletDone"));
   } else {
     const d1 = num("chamfer-d1", 1);
     const d2 = num("chamfer-d2", d1);
@@ -220,7 +221,7 @@ async function filletOrChamfer(host: Phase1Host, world: XY, mode: "fillet" | "ch
       layer: first.layer,
       pts: [result.chamfer.a, result.chamfer.b],
     });
-    host.toast("Chanfro criado.");
+    host.toast(t("cad.chamferDone"));
   }
   host.renderAll();
 }
@@ -228,7 +229,7 @@ async function filletOrChamfer(host: Phase1Host, world: XY, mode: "fillet" | "ch
 async function transformSelected(host: Phase1Host, kind: "move" | "copy" | "rotate" | "scale" | "mirror", a: XY, b?: XY): Promise<void> {
   const entity = selected(host);
   if (!entity) {
-    host.toast("Selecione um objeto.");
+    host.toast(t("cad.needObject"));
     return;
   }
   const body: Record<string, unknown> = {
@@ -257,7 +258,7 @@ async function transformSelected(host: Phase1Host, kind: "move" | "copy" | "rota
 async function hatchSelected(host: Phase1Host): Promise<void> {
   const entity = selected(host);
   if (!entity || (entity.kind !== "polygon" && entity.kind !== "hatch")) {
-    host.toast("Selecione um polígono fechado para hachurar.");
+    host.toast(t("cad.hatchNeed"));
     return;
   }
   const pattern = (document.querySelector<HTMLSelectElement>("#hatch-pattern")?.value ?? "ANSI31") as HatchPattern;
@@ -278,7 +279,7 @@ async function hatchSelected(host: Phase1Host): Promise<void> {
     hatch: { pattern, scale, angle, transparency, segments: result.segments, dots: result.dots, solid: result.solid },
   });
   host.renderAll();
-  host.toast("Hachura aplicada.");
+  host.toast(t("cad.hatchDone"));
 }
 
 function ensureBuiltins(project: Project): void {
@@ -291,7 +292,7 @@ function createBlock(host: Phase1Host): void {
   const entity = selected(host);
   const name = text("block-name").trim().toUpperCase();
   if (!entity || !name) {
-    host.toast("Selecione um objeto e informe o nome do bloco.");
+    host.toast(t("cad.blockNeed"));
     return;
   }
   host.pushUndo();
@@ -304,7 +305,7 @@ function createBlock(host: Phase1Host): void {
     entities: [{ ...entity, id: uid("blk"), pts: entity.pts.map((p) => ({ x: p.x - base.x, y: p.y - base.y })) }],
   });
   host.renderAll();
-  host.toast(`Bloco ${name} criado.`);
+  host.toast(t("cad.blockDone", { name }));
 }
 
 function insertBlock(host: Phase1Host, world: XY): void {
@@ -313,7 +314,7 @@ function insertBlock(host: Phase1Host, world: XY): void {
   ensureBuiltins(project);
   const block = project.blocks.find((b) => b.name === name);
   if (!block) {
-    host.toast("Escolha um bloco.");
+    host.toast(t("cad.blockPick"));
     return;
   }
   host.pushUndo();
@@ -327,7 +328,7 @@ function insertBlock(host: Phase1Host, world: XY): void {
     scale: num("block-scale", 1),
     rotation: num("block-rot", 0),
     attributes: attr ? { NOME: attr, COTA: attr } : undefined,
-    name: attr || BLOCK_LABELS[block.name] || block.name,
+    name: attr || blockLabel(block.name),
   });
   host.renderAll();
 }
@@ -335,7 +336,7 @@ function insertBlock(host: Phase1Host, world: XY): void {
 function explodeSelected(host: Phase1Host): void {
   const entity = selected(host);
   if (!entity || entity.kind !== "insert" || !entity.blockName) {
-    host.toast("Selecione um bloco inserido.");
+    host.toast(t("cad.blockInsert"));
     return;
   }
   const block = host.project().blocks.find((b) => b.name === entity.blockName);
@@ -344,7 +345,7 @@ function explodeSelected(host: Phase1Host): void {
   replaceEntity(host, entity.id, explodeInsert(block, entity));
   host.setSelectedId(null);
   host.renderAll();
-  host.toast("Bloco explodido.");
+  host.toast(t("cad.blockExploded"));
 }
 
 async function addDimension(host: Phase1Host, world: XY): Promise<void> {
@@ -352,7 +353,7 @@ async function addDimension(host: Phase1Host, world: XY): Promise<void> {
   if (kind === "radius" || kind === "diameter") {
     const hit = host.viewport.hitEntity(world, host.project());
     if (!hit || hit.kind !== "circle" || !hit.pts[0] || !hit.radius) {
-      host.toast("Clique em um círculo.");
+      host.toast(t("cad.needCircle"));
       return;
     }
     const measure = kind === "radius" ? hit.radius : hit.radius * 2;
@@ -375,7 +376,7 @@ async function addDimension(host: Phase1Host, world: XY): Promise<void> {
   pending.push(world);
   const need = kind === "angular" || kind === "leader" ? 3 : 2;
   if (pending.length < need) {
-    host.toast(`Cota: ponto ${pending.length + 1} de ${need}.`);
+    host.toast(t("cad.dimStep", { n: pending.length + 1, need }));
     return;
   }
   const pts = pending.splice(0, pending.length);
@@ -389,7 +390,7 @@ async function addDimension(host: Phase1Host, world: XY): Promise<void> {
     if (measure > 180) measure = 360 - measure;
     label = `${measure.toFixed(precision)}°`;
   } else if (kind === "leader") {
-    label = text("leader-text") || "Nota";
+    label = text("leader-text") || t("dim.note");
   } else if (kind === "linear") {
     const horizontal = Math.abs(pts[1].x - pts[0].x) >= Math.abs(pts[1].y - pts[0].y);
     measure = horizontal ? Math.abs(pts[1].x - pts[0].x) : Math.abs(pts[1].y - pts[0].y);
@@ -408,7 +409,7 @@ async function addDimension(host: Phase1Host, world: XY): Promise<void> {
     text: label,
   });
   host.renderAll();
-  host.toast(`Cota ${label}`);
+  host.toast(t("cad.dimDone", { label }));
 }
 
 export async function handlePhase1Click(host: Phase1Host, world: XY): Promise<boolean> {
@@ -448,7 +449,7 @@ export async function handlePhase1Click(host: Phase1Host, world: XY): Promise<bo
         return true;
       }
       if (pending.length < 2) {
-        host.toast(tool === "mirror" ? "Clique o segundo ponto do eixo." : "Clique o ponto de destino.");
+        host.toast(tool === "mirror" ? t("cad.mirrorSecond") : t("cad.dest"));
         return true;
       }
       const [a, b] = pending;
@@ -457,7 +458,7 @@ export async function handlePhase1Click(host: Phase1Host, world: XY): Promise<bo
       return true;
     }
   } catch (err) {
-    host.toast(err instanceof Error ? err.message : "falha na edição");
+    host.toast(err instanceof Error ? err.message : t("cad.editFail"));
     return true;
   }
   return false;
@@ -470,7 +471,7 @@ export function syncPhase1Panel(host: Phase1Host): void {
   const select = document.querySelector<HTMLSelectElement>("#block-insert");
   if (select) {
     select.innerHTML = project.blocks
-      .map((b) => `<option value="${b.name}">${BLOCK_LABELS[b.name] ?? b.name}</option>`)
+      .map((b) => `<option value="${b.name}">${blockLabel(b.name)}</option>`)
       .join("");
   }
   const xrefHost = document.querySelector("#xref-list");
@@ -479,16 +480,16 @@ export function syncPhase1Panel(host: Phase1Host): void {
       .map(
         (x) => `<div class="xref" data-xref="${x.id}">
           <strong>${x.name}</strong>
-          <label><input type="checkbox" data-xvis ${x.visible ? "checked" : ""} /> visível</label>
-          <label><input type="checkbox" data-xlock ${x.locked ? "checked" : ""} /> travar</label>
-          <label>opacidade <input type="range" data-xop min="0.1" max="1" step="0.05" value="${x.opacity}" /></label>
+          <label><input type="checkbox" data-xvis ${x.visible ? "checked" : ""} /> ${t("xref.visible")}</label>
+          <label><input type="checkbox" data-xlock ${x.locked ? "checked" : ""} /> ${t("xref.lock")}</label>
+          <label>${t("xref.opacity")} <input type="range" data-xop min="0.1" max="1" step="0.05" value="${x.opacity}" /></label>
           <label>dX <input data-xdx type="number" step="0.01" value="${x.dx}" /></label>
           <label>dY <input data-xdy type="number" step="0.01" value="${x.dy}" /></label>
-          <button type="button" data-xreload>Recarregar</button>
-          <button type="button" data-xdetach>Desanexar</button>
+          <button type="button" data-xreload>${t("xref.reload")}</button>
+          <button type="button" data-xdetach>${t("xref.detach")}</button>
         </div>`,
       )
-      .join("") || `<p class="hint">Nenhuma referência externa.</p>`;
+      .join("") || `<p class="hint">${t("xref.none")}</p>`;
   }
   const sheet = project.sheet;
   const set = (id: string, value: string) => {
@@ -577,7 +578,7 @@ async function readXrefFile(file: File): Promise<{
 }
 
 async function reloadXref(host: Phase1Host, xref: Project["xrefs"][number]): Promise<void> {
-  if (!xref.sourceData || !xref.sourceKind) throw new Error("esta XREF não guarda o arquivo original");
+  if (!xref.sourceData || !xref.sourceKind) throw new Error(t("err.xrefSource"));
   host.pushUndo();
   if (xref.sourceKind === "dwg") {
     const parsed = parseDwg(base64ToBytes(xref.sourceData));
@@ -595,7 +596,7 @@ async function reloadXref(host: Phase1Host, xref: Project["xrefs"][number]): Pro
     xref.points = parsed.points;
   }
   host.renderAll();
-  host.toast(`XREF ${xref.name} recarregada.`);
+  host.toast(t("cad.xrefReload", { name: xref.name }));
 }
 
 export function bindPhase1(host: Phase1Host): void {
@@ -635,25 +636,25 @@ export function bindPhase1(host: Phase1Host): void {
       readSheet(host);
       const pdf = exportSheetPdf(host.project(), host.tin(), host.contours());
       host.downloadBlob(new Blob([pdf], { type: "application/pdf" }), "geocad-prancha.pdf");
-      host.toast("PDF vetorial da prancha exportado.");
+      host.toast(t("cad.pdfDone"));
     } catch (err) {
-      host.toast(err instanceof Error ? err.message : "falha no PDF");
+      host.toast(err instanceof Error ? err.message : t("cad.pdfFail"));
     }
   });
   on("btn-dxf-r2010", "click", () => {
     try {
       host.downloadText(exportDxfModern(host.project()), "geocad-civil-r2010.dxf", "application/dxf");
     } catch (err) {
-      host.toast(err instanceof Error ? err.message : "falha no DXF");
+      host.toast(err instanceof Error ? err.message : t("cad.dxfFail"));
     }
   });
   on("btn-dwg", "click", () => {
     try {
       const bytes = exportDwg(host.project());
       host.downloadBlob(new Blob([bytes], { type: "application/acad" }), "geocad-civil.dwg");
-      host.toast("DWG exportado.");
+      host.toast(t("cad.dwgDone"));
     } catch (err) {
-      host.toast(err instanceof Error ? err.message : "falha ao gravar DWG");
+      host.toast(err instanceof Error ? err.message : t("cad.dwgFail"));
     }
   });
   document.querySelector("#xref-file")?.addEventListener("change", async (ev) => {
@@ -677,9 +678,9 @@ export function bindPhase1(host: Phase1Host): void {
         sourceData: attached.sourceData,
       });
       host.renderAll();
-      host.toast(`XREF ${file.name} anexada.`);
+      host.toast(t("cad.xrefDone", { name: file.name }));
     } catch (err) {
-      host.toast(err instanceof Error ? err.message : "falha ao anexar XREF");
+      host.toast(err instanceof Error ? err.message : t("cad.xrefFail"));
     }
     (ev.target as HTMLInputElement).value = "";
   });
@@ -703,7 +704,7 @@ export function bindPhase1(host: Phase1Host): void {
     const xref = host.project().xrefs.find((x) => x.id === row.dataset.xref);
     if (!xref) return;
     if (reload) {
-      void reloadXref(host, xref).catch((err) => host.toast(err instanceof Error ? err.message : "falha ao recarregar XREF"));
+      void reloadXref(host, xref).catch((err) => host.toast(err instanceof Error ? err.message : t("cad.xrefReloadFail")));
       return;
     }
     host.pushUndo();
@@ -752,7 +753,7 @@ export function phase1Command(host: Phase1Host, raw: string): boolean {
     I: "insert",
   };
   if (upper === "O" || upper === "OFFSET") {
-    void applyOffset(host).catch((err) => host.toast(err instanceof Error ? err.message : "offset falhou"));
+    void applyOffset(host).catch((err) => host.toast(err instanceof Error ? err.message : t("offset.fail")));
     return true;
   }
   if (upper === "X" || upper === "EXPLODE") {
@@ -765,7 +766,7 @@ export function phase1Command(host: Phase1Host, raw: string): boolean {
   }
   if (tools[upper]) {
     host.setTool(tools[upper]);
-    host.toast(`Ferramenta ${upper}.`);
+    host.toast(t("cad.tool", { name: upper }));
     return true;
   }
   return false;
@@ -846,7 +847,7 @@ export function exposePhase1(host: Phase1Host): void {
     },
     async hatchDemo() {
       const poly = [...host.project().entities].reverse().find((e) => e.kind === "polygon");
-      if (!poly) throw new Error("sem polígono");
+      if (!poly) throw new Error(t("err.noPoly"));
       host.setSelectedId(poly.id);
       await hatchSelected(host);
       return `hachuras ${host.project().entities.filter((e) => e.kind === "hatch").length}`;
@@ -893,7 +894,7 @@ export function exposePhase1(host: Phase1Host): void {
       const project = host.project();
       ensureBuiltins(project);
       const lot = project.entities.find((e) => e.name === "Lote 01" && e.kind === "polygon");
-      if (!lot) throw new Error("lote de exemplo ausente");
+      if (!lot) throw new Error(t("err.sampleLot"));
       host.setSelectedId(lot.id);
       const pattern = document.querySelector<HTMLSelectElement>("#hatch-pattern");
       if (pattern) pattern.value = "ANSI31";

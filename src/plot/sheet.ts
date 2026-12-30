@@ -2,6 +2,7 @@ import type { ContourLine, Entity, Project, TinResult, XY } from "../types";
 import { explodeInsert } from "../cad/blocks";
 import { dimensionGraphics } from "../cad/dims";
 import { MM_TO_PT, buildPdfPages, pdfLine, pdfPolyline, pdfRect, pdfText } from "../io/pdf";
+import { t } from "../i18n";
 
 let sheetNotes: () => string[] = () => [];
 
@@ -105,7 +106,7 @@ function scaleBarMeters(scale: number): number {
 
 export function exportSheetPdf(project: Project, tin: TinResult | null, contours: ContourLine[]): Uint8Array {
   const scale = project.sheet.scale;
-  if (!(scale > 0) || !Number.isFinite(scale)) throw new Error("escala da viewport ABNT inválida");
+  if (!(scale > 0) || !Number.isFinite(scale)) throw new Error(t("err.sheetScale"));
   const { size, left, other, view } = viewBox(project);
   const b = boundsOf(project);
   const cx = (b.minX + b.maxX) / 2 + project.sheet.panX;
@@ -203,17 +204,17 @@ export function exportSheetPdf(project: Project, tin: TinResult | null, contours
   cmds.push(pdfLine(tx, ty + th * 0.62, tx + tw, ty + th * 0.62));
   cmds.push(pdfLine(tx + tw * 0.62, ty, tx + tw * 0.62, ty + th * 0.62));
   cmds.push(pdfText(tx + 6, ty + th - 14, 9, project.sheet.institution));
-  cmds.push(pdfText(tx + 6, ty + th * 0.62 + 8, 8, `Projeto: ${project.sheet.projectName || project.name}`));
-  cmds.push(pdfText(tx + 6, ty + 18, 8, `Prancha: ${project.sheet.sheetName}    Escala 1:${scale}    Data: ${project.sheet.date}`));
-  cmds.push(pdfText(tx + 6, ty + 7, 8, `Responsável técnico: ${project.sheet.responsible || "—"}`));
-  cmds.push(pdfText(tx + tw * 0.62 + 6, ty + 18, 8, `Observações: ${project.sheet.notes || "—"}`));
-  cmds.push(pdfText(tx + tw * 0.62 + 6, ty + 7, 7, "Licença MIT"));
+  cmds.push(pdfText(tx + 6, ty + th * 0.62 + 8, 8, `${t("sheet.projectLabel")} ${project.sheet.projectName || project.name}`));
+  cmds.push(pdfText(tx + 6, ty + 18, 8, t("sheet.stampPdf", { name: project.sheet.sheetName, scale, date: project.sheet.date })));
+  cmds.push(pdfText(tx + 6, ty + 7, 8, `${t("sheet.respLabel")} ${project.sheet.responsible || "—"}`));
+  cmds.push(pdfText(tx + tw * 0.62 + 6, ty + 18, 8, `${t("sheet.notesLabel")} ${project.sheet.notes || "—"}`));
+  cmds.push(pdfText(tx + tw * 0.62 + 6, ty + 7, 7, t("sheet.license")));
 
   const pages = [{ widthMm: size.w, heightMm: size.h, commands: cmds }];
   const notes = sheetNotes();
   if (notes.length) {
     const noteCmds = [
-      pdfText(36, size.h * MM_TO_PT - 36, 12, "Notas de Serviço de Terraplenagem"),
+      pdfText(36, size.h * MM_TO_PT - 36, 12, t("sheet.notesTitle")),
       pdfText(36, size.h * MM_TO_PT - 52, 8, project.sheet.institution),
     ];
     let y = size.h * MM_TO_PT - 70;
@@ -221,7 +222,7 @@ export function exportSheetPdf(project: Project, tin: TinResult | null, contours
       noteCmds.push(pdfText(28, y, 7, line));
       y -= 11;
     }
-    noteCmds.push(pdfText(28, 24, 7, "© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT"));
+    noteCmds.push(pdfText(28, 24, 7, `© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · ${t("sheet.license")}`));
     pages.push({ widthMm: size.w, heightMm: size.h, commands: noteCmds });
   }
   return buildPdfPages(pages);
@@ -439,10 +440,10 @@ export function drawSheetPreview(canvas: HTMLCanvasElement, project: Project, ti
   }
   ctx.fillText(project.sheet.institution, titleLeft + 8, titleTop + (titleMid - titleTop) * 0.62);
   ctx.font = `${Math.max(10, Math.min(13, 2.8 * s))}px Outfit, sans-serif`;
-  ctx.fillText(`Projeto: ${project.sheet.projectName || project.name}`, titleLeft + 8, titleMid + 16);
-  ctx.fillText(`Prancha ${project.sheet.sheetName}    Escala 1:${scale}    ${project.sheet.date}`, titleLeft + 8, titleMid + 32);
-  ctx.fillText(`Responsável técnico: ${project.sheet.responsible || "—"}`, titleLeft + 8, titleBottom - 8);
-  ctx.fillText(`Observações: ${project.sheet.notes || "—"}`, splitX + 8, titleMid + 16);
-  ctx.fillText("Licença MIT", splitX + 8, titleBottom - 8);
+  ctx.fillText(`${t("sheet.projectLabel")} ${project.sheet.projectName || project.name}`, titleLeft + 8, titleMid + 16);
+  ctx.fillText(t("sheet.stamp", { name: project.sheet.sheetName, scale, date: project.sheet.date }), titleLeft + 8, titleMid + 32);
+  ctx.fillText(`${t("sheet.respLabel")} ${project.sheet.responsible || "—"}`, titleLeft + 8, titleBottom - 8);
+  ctx.fillText(`${t("sheet.notesLabel")} ${project.sheet.notes || "—"}`, splitX + 8, titleMid + 16);
+  ctx.fillText(t("sheet.license"), splitX + 8, titleBottom - 8);
   ctx.restore();
 }

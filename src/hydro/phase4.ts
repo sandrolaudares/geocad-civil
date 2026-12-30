@@ -1,6 +1,7 @@
 import { fmt } from "../format";
 import type { Project, XY, XYZ } from "../types";
 import { parseAsciiDem, readPointCloud, runHydrology, type HydroResult } from "./engine";
+import { t } from "../i18n";
 
 export interface HydroOverlay {
   depressions: { id: number; level: number; ring: XY[] }[];
@@ -91,15 +92,15 @@ export async function computeHydro(mode = "simulate", quiet = false, useGrade = 
   if (!host) return;
   const pts = host.points();
   if (!demGrid && pts.length < 3) {
-    host.toast("Carregue pontos, um MDT ou uma nuvem LAS/LAZ antes da hidrologia.");
+    host.toast(t("hydro.needTerrain"));
     return;
   }
   if (mode === "burn" && !culvertsFromProject().length) {
-    host.toast("Não há tubulação de drenagem para queimar no MDT.");
+    host.toast(t("hydro.noCulvert"));
     return;
   }
   if (useGrade && !(host.gradedPoints()?.length)) {
-    host.toast("Calcule o platô antes de analisar o empoçamento após a terraplenagem.");
+    host.toast(t("hydro.needGrade"));
     return;
   }
   result = await runHydrology(body(mode, useGrade));
@@ -108,13 +109,13 @@ export async function computeHydro(mode = "simulate", quiet = false, useGrade = 
   if (mode === "fill" || mode === "breach" || mode === "burn") {
     host.applyTerrain(
       result.points.map((p) => ({ x: p.x, y: p.y, z: p.z })),
-      mode === "fill" ? "MDT preenchido" : mode === "breach" ? "MDT com breach" : "MDT com bueiro queimado",
+      mode === "fill" ? t("hydro.filled") : mode === "breach" ? t("hydro.breached") : t("hydro.burned"),
     );
   }
   if (!quiet) {
     const n = result.depressions.length;
     const spills = result.spillPaths.length;
-    host.toast(`${n} depressões · nível máximo ${result.maxLevel} · ${spills} caminhos de extravasamento`);
+    host.toast(t("hydro.summary", { n, level: result.maxLevel, spills }));
   }
 }
 
@@ -124,16 +125,16 @@ export function syncHydroPanel(): void {
   if (!table || !stats) return;
   if (!result) {
     table.innerHTML = "";
-    stats.textContent = "Detecte as depressões do MDT ou da nuvem para ver a hierarquia.";
+    stats.textContent = t("hydro.empty");
     return;
   }
   const pond = result.depressions.reduce((s, d) => s + d.pondVolume, 0);
   stats.innerHTML = [
-    `Depressões <strong>${result.depressions.length}</strong>`,
-    `Nível máximo <strong>${result.maxLevel}</strong>`,
-    `Empoçamento <strong>${fmt(pond, 1)} m³</strong>`,
-    `Extravasamentos <strong>${result.spillPaths.length}</strong>`,
-    `Rotas Fill-Spill-Merge <strong>${(result.fsmPaths ?? []).length}</strong>`,
+    `${t("hydro.count")} <strong>${result.depressions.length}</strong>`,
+    `${t("hydro.maxLevel")} <strong>${result.maxLevel}</strong>`,
+    `${t("hydro.ponding")} <strong>${fmt(pond, 1)} m³</strong>`,
+    `${t("hydro.spills")} <strong>${result.spillPaths.length}</strong>`,
+    `${t("hydro.fsm")} <strong>${(result.fsmPaths ?? []).length}</strong>`,
   ].join("<br />");
   const rows = result.depressions
     .slice()
@@ -143,7 +144,7 @@ export function syncHydroPanel(): void {
         `<tr><td>${d.id}</td><td>${d.parent ?? "—"}</td><td>${d.level}</td><td>${fmt(d.area, 0)}</td><td>${fmt(d.depth, 2)}</td><td>${fmt(d.volume, 1)}</td><td>${fmt(d.fillHours, 2)}</td><td>${fmt(d.pondVolume, 1)}</td></tr>`,
     )
     .join("");
-  table.innerHTML = `<table><thead><tr><th>Id</th><th>Pai</th><th>Nível</th><th>Área m²</th><th>Prof. m</th><th>Vol. m³</th><th>Ench. h</th><th>Lâmina m³</th></tr></thead><tbody>${rows}</tbody></table>`;
+  table.innerHTML = `<table><thead><tr><th>${t("th.id")}</th><th>${t("th.parent")}</th><th>${t("th.level")}</th><th>${t("th.area")}</th><th>${t("th.depth")}</th><th>${t("th.volume")}</th><th>${t("th.fillH")}</th><th>${t("th.pond")}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 export function exposeHydro(): void {
@@ -185,19 +186,19 @@ export function bindHydro(next: HydroHost): void {
   if (bound) return;
   bound = true;
   $("btn-hydro-detect").addEventListener("click", () => {
-    computeHydro("simulate").catch((err) => host?.toast(err instanceof Error ? err.message : "falha na hidrologia"));
+    computeHydro("simulate").catch((err) => host?.toast(err instanceof Error ? err.message : t("hydro.fail")));
   });
   $("btn-hydro-fill").addEventListener("click", () => {
-    computeHydro("fill").catch((err) => host?.toast(err instanceof Error ? err.message : "falha no preenchimento"));
+    computeHydro("fill").catch((err) => host?.toast(err instanceof Error ? err.message : t("hydro.fillFail")));
   });
   $("btn-hydro-breach").addEventListener("click", () => {
-    computeHydro("breach").catch((err) => host?.toast(err instanceof Error ? err.message : "falha no breach"));
+    computeHydro("breach").catch((err) => host?.toast(err instanceof Error ? err.message : t("hydro.breachFail")));
   });
   $("btn-hydro-burn").addEventListener("click", () => {
-    computeHydro("burn").catch((err) => host?.toast(err instanceof Error ? err.message : "falha na queima de bueiro"));
+    computeHydro("burn").catch((err) => host?.toast(err instanceof Error ? err.message : t("hydro.burnFail")));
   });
   $("btn-hydro-grade").addEventListener("click", () => {
-    computeHydro("simulate", false, true).catch((err) => host?.toast(err instanceof Error ? err.message : "falha no empoçamento"));
+    computeHydro("simulate", false, true).catch((err) => host?.toast(err instanceof Error ? err.message : t("hydro.pondFail")));
   });
   document.querySelector("#hydro-import")?.addEventListener("change", async (ev) => {
     const file = (ev.target as HTMLInputElement).files?.[0];
@@ -208,9 +209,9 @@ export function bindHydro(next: HydroHost): void {
       if (name.endsWith(".asc") || name.endsWith(".txt") || name.endsWith(".dem")) await importAscii(file);
       else await importCloud(file);
       await computeHydro("simulate", true);
-      host?.toast(`${file.name} importado para a hidrologia.`);
+      host?.toast(t("hydro.imported", { name: file.name }));
     } catch (err) {
-      host?.toast(err instanceof Error ? err.message : "falha na importação hidrológica");
+      host?.toast(err instanceof Error ? err.message : t("hydro.importFail"));
     }
     (ev.target as HTMLInputElement).value = "";
   });

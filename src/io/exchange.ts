@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { t } from "../i18n";
 import type { ContourLine, Entity, Project, SurveyPoint, TinResult, XY } from "../types";
 import { closedRing, defaultLayers, uid } from "../types";
 
@@ -260,7 +261,7 @@ export async function exportQgisZip(
 
   const pontos = project.points.map((p) => pointFeature(p, "PONTOS"));
   zip.file("01_pontos.geojson", layerGeoJson("PONTOS", pontos, crs));
-  files.push({ id: "pontos", name: "Pontos topográficos", file: "01_pontos.geojson", geometry: "Point", color: "29,78,137,255" });
+  files.push({ id: "pontos", name: t("qgis.points"), file: "01_pontos.geojson", geometry: "Point", color: "29,78,137,255" });
 
   const byLayer = new Map<string, Entity[]>();
   for (const e of project.entities) {
@@ -301,7 +302,7 @@ export async function exportQgisZip(
       };
     });
     zip.file("80_tin.geojson", layerGeoJson("TIN", feats, crs));
-    files.push({ id: "tin", name: "Malha TIN", file: "80_tin.geojson", geometry: "Polygon", color: "109,127,120,180" });
+    files.push({ id: "tin", name: t("qgis.tin"), file: "80_tin.geojson", geometry: "Polygon", color: "109,127,120,180" });
   }
 
   if (contours.length) {
@@ -311,7 +312,7 @@ export async function exportQgisZip(
       geometry: { type: "LineString", coordinates: c.points.map((p) => [p.x, p.y, c.elevation]) },
     }));
     zip.file("90_curvas.geojson", layerGeoJson("CURVAS", feats, crs));
-    files.push({ id: "curvas", name: "Curvas de nível", file: "90_curvas.geojson", geometry: "Line", color: "138,90,43,255" });
+    files.push({ id: "curvas", name: t("qgis.contours"), file: "90_curvas.geojson", geometry: "Line", color: "138,90,43,255" });
   }
 
   const tree = files
@@ -341,16 +342,16 @@ export async function exportQgisZip(
   zip.file(
     "LEIA-ME.txt",
     [
-      "GeoCAD Civil — pacote para QGIS",
+      t("qgis.readmeTitle"),
       "",
-      `Projeto: ${project.name}`,
-      `SRC: ${crs}`,
+      `${t("qgis.project")} ${project.name}`,
+      `${t("qgis.crs")} ${crs}`,
       "",
-      "1. Descompacte esta pasta.",
-      "2. No QGIS, abra o arquivo geocad-civil.qgs.",
-      "3. As camadas GeoJSON estão ao lado do projeto, com o SRC já definido.",
+      t("qgis.step1"),
+      t("qgis.step2"),
+      t("qgis.step3"),
       "",
-      "Também é possível arrastar cada .geojson direto para o QGIS.",
+      t("qgis.drag"),
     ].join("\n"),
   );
   return zip.generateAsync({ type: "blob" });

@@ -33,67 +33,72 @@
           <span class="mark" aria-hidden="true"></span>
           <div>
             <strong>GeoCAD Civil</strong>
-            <span>CAD + Civil no navegador, integrado ao QGIS · v1.4.0</span>
+            <span data-i18n="brand.tag">CAD + Civil no navegador, integrado ao QGIS · v1.5.0</span>
           </div>
         </div>
         <div class="top-actions">
-          <button type="button" data-sample="serra">Loteamento Serra Verde</button>
-          <button type="button" data-sample="mg">Trecho MG-010</button>
-          <button type="button" data-sample="parque">Estrada do Parque</button>
-          <button type="button" data-sample="industrial">Platô Industrial</button>
-          <button type="button" data-sample="bacias">Bacias Aninhadas</button>
+          <button type="button" data-sample="serra" data-i18n="sample.serra.short">Loteamento Serra Verde</button>
+          <button type="button" data-sample="mg" data-i18n="sample.mg.short">Trecho MG-010</button>
+          <button type="button" data-sample="parque" data-i18n="sample.parque.short">Estrada do Parque</button>
+          <button type="button" data-sample="industrial" data-i18n="sample.industrial.short">Platô Industrial</button>
+          <button type="button" data-sample="bacias" data-i18n="sample.bacias.short">Bacias Aninhadas</button>
           <label class="file-btn">
-            Importar
+            <span data-i18n="action.import">Importar</span>
             <input id="file-import" type="file" accept=".geojson,.json,.dxf,.dwg,.csv,.txt,.las,.laz,.asc" hidden />
           </label>
-          <button type="button" id="btn-sheet">Prancha</button>
-          <button type="button" id="btn-rattle">Núcleo Rattle</button>
-          <button type="button" id="btn-credits">Créditos</button>
-          <span id="engine-badge" class="badge">Motor…</span>
+          <button type="button" id="btn-sheet" data-i18n="action.sheet">Prancha</button>
+          <button type="button" id="btn-rattle" data-i18n="action.rattle">Núcleo Rattle</button>
+          <button type="button" id="btn-credits" data-i18n="action.credits">Créditos</button>
+          <div class="lang-switch" role="group" data-i18n-aria="lang.group" aria-label="Idioma">
+            <button type="button" data-lang="pt" class="active" aria-pressed="true">PT</button>
+            <span aria-hidden="true">|</span>
+            <button type="button" data-lang="en" aria-pressed="false">EN</button>
+          </div>
+          <span id="engine-badge" class="badge" data-i18n="engine.loading">Motor…</span>
         </div>
       </header>
 
-      <nav class="steps" id="steps" aria-label="Fluxo de trabalho">
-        <button type="button" data-step="1" class="active"><b>1</b> Desenho CAD 2D</button>
-        <button type="button" data-step="2"><b>2</b> Topografia &amp; TIN</button>
-        <button type="button" data-step="3"><b>3</b> Curvas de Nível</button>
-          <button type="button" data-step="4"><b>4</b> Alinhamento &amp; Perfil</button>
-          <button type="button" data-step="8"><b>8</b> Projeto viário</button>
-          <button type="button" data-step="9"><b>9</b> Platô e redes</button>
-        <button type="button" data-step="5"><b>5</b> Corte e Aterro</button>
-        <button type="button" data-step="6"><b>6</b> Visão 3D</button>
-        <button type="button" data-step="10"><b>10</b> Hidrologia</button>
-        <button type="button" data-step="7"><b>7</b> QGIS / DXF</button>
+      <nav class="steps" id="steps" data-i18n-aria="steps.label" aria-label="Fluxo de trabalho">
+        <button type="button" data-step="1" class="active"><b>1</b> <span data-i18n="step.1">Desenho CAD 2D</span></button>
+        <button type="button" data-step="2"><b>2</b> <span data-i18n="step.2">Topografia &amp; TIN</span></button>
+        <button type="button" data-step="3"><b>3</b> <span data-i18n="step.3">Curvas de Nível</span></button>
+          <button type="button" data-step="4"><b>4</b> <span data-i18n="step.4">Alinhamento &amp; Perfil</span></button>
+          <button type="button" data-step="8"><b>8</b> <span data-i18n="step.8">Projeto viário</span></button>
+          <button type="button" data-step="9"><b>9</b> <span data-i18n="step.9">Platô e redes</span></button>
+        <button type="button" data-step="5"><b>5</b> <span data-i18n="step.5">Corte e Aterro</span></button>
+        <button type="button" data-step="6"><b>6</b> <span data-i18n="step.6">Visão 3D</span></button>
+        <button type="button" data-step="10"><b>10</b> <span data-i18n="step.10">Hidrologia</span></button>
+        <button type="button" data-step="7"><b>7</b> <span data-i18n="step.7">QGIS / DXF</span></button>
       </nav>
 
       <div class="workspace">
         <aside class="tools" id="tools">
-          <button type="button" data-tool="select" class="active" title="Selecionar">Sel</button>
-          <button type="button" data-tool="line" title="Linha (L)">L</button>
-          <button type="button" data-tool="polyline" title="Polilinha (PL)">PL</button>
-          <button type="button" data-tool="polygon" title="Polígono (POL)">POL</button>
-          <button type="button" data-tool="rect" title="Retângulo (R)">R</button>
-          <button type="button" data-tool="circle" title="Círculo (C)">C</button>
-          <button type="button" data-tool="point" title="Ponto (PT)">PT</button>
-          <button type="button" data-tool="offset" title="Offset (O)">O</button>
-          <button type="button" data-tool="trim" title="Cortar (TR)">TR</button>
-          <button type="button" data-tool="extend" title="Estender (EX)">EX</button>
-          <button type="button" data-tool="fillet" title="Concordância (F)">FI</button>
-          <button type="button" data-tool="chamfer" title="Chanfro (CHA)">CH</button>
-          <button type="button" data-tool="move" title="Mover (MOVE)">MV</button>
-          <button type="button" data-tool="copy" title="Copiar (CO)">CO</button>
-          <button type="button" data-tool="rotate" title="Rotacionar (RO)">RO</button>
-          <button type="button" data-tool="scale" title="Escala (SC)">SC</button>
-          <button type="button" data-tool="mirror" title="Espelhar (MI)">MI</button>
-          <button type="button" data-tool="hatch" title="Hachura (H)">HA</button>
-          <button type="button" data-tool="dim" title="Cota (DIM)">CT</button>
-          <button type="button" data-tool="insert" title="Inserir bloco (I)">BL</button>
-          <button type="button" data-tool="measure" title="Medir (M)">M</button>
-          <button type="button" data-tool="pan" title="Mover vista">Pan</button>
-          <button type="button" id="btn-delete" title="Apagar (DEL)">DEL</button>
-          <button type="button" id="btn-undo" title="Desfazer">↶</button>
-          <button type="button" id="btn-redo" title="Refazer">↷</button>
-          <button type="button" id="btn-fit" title="Enquadrar">Fit</button>
+          <button type="button" data-tool="select" class="active" data-i18n-title="tool.select" title="Selecionar">Sel</button>
+          <button type="button" data-tool="line" data-i18n-title="tool.line" title="Linha (L)">L</button>
+          <button type="button" data-tool="polyline" data-i18n-title="tool.polyline" title="Polilinha (PL)">PL</button>
+          <button type="button" data-tool="polygon" data-i18n-title="tool.polygon" title="Polígono (POL)">POL</button>
+          <button type="button" data-tool="rect" data-i18n-title="tool.rect" title="Retângulo (R)">R</button>
+          <button type="button" data-tool="circle" data-i18n-title="tool.circle" title="Círculo (C)">C</button>
+          <button type="button" data-tool="point" data-i18n-title="tool.point" title="Ponto (PT)">PT</button>
+          <button type="button" data-tool="offset" data-i18n-title="tool.offset" title="Offset (O)">O</button>
+          <button type="button" data-tool="trim" data-i18n-title="tool.trim" title="Cortar (TR)">TR</button>
+          <button type="button" data-tool="extend" data-i18n-title="tool.extend" title="Estender (EX)">EX</button>
+          <button type="button" data-tool="fillet" data-i18n-title="tool.fillet" title="Concordância (F)">FI</button>
+          <button type="button" data-tool="chamfer" data-i18n-title="tool.chamfer" title="Chanfro (CHA)">CH</button>
+          <button type="button" data-tool="move" data-i18n-title="tool.move" title="Mover (MOVE)">MV</button>
+          <button type="button" data-tool="copy" data-i18n-title="tool.copy" title="Copiar (CO)">CO</button>
+          <button type="button" data-tool="rotate" data-i18n-title="tool.rotate" title="Rotacionar (RO)">RO</button>
+          <button type="button" data-tool="scale" data-i18n-title="tool.scale" title="Escala (SC)">SC</button>
+          <button type="button" data-tool="mirror" data-i18n-title="tool.mirror" title="Espelhar (MI)">MI</button>
+          <button type="button" data-tool="hatch" data-i18n-title="tool.hatch" title="Hachura (H)">HA</button>
+          <button type="button" data-tool="dim" data-i18n-title="tool.dim" title="Cota (DIM)">CT</button>
+          <button type="button" data-tool="insert" data-i18n-title="tool.insert" title="Inserir bloco (I)">BL</button>
+          <button type="button" data-tool="measure" data-i18n-title="tool.measure" title="Medir (M)">M</button>
+          <button type="button" data-tool="pan" data-i18n-title="tool.pan" title="Mover vista">Pan</button>
+          <button type="button" id="btn-delete" data-i18n-title="tool.delete" title="Apagar (DEL)">DEL</button>
+          <button type="button" id="btn-undo" data-i18n-title="tool.undo" title="Desfazer">↶</button>
+          <button type="button" id="btn-redo" data-i18n-title="tool.redo" title="Refazer">↷</button>
+          <button type="button" id="btn-fit" data-i18n-title="tool.fit" title="Enquadrar">Fit</button>
         </aside>
 
         <main class="stage">
@@ -101,24 +106,24 @@
           <div id="view3d" hidden></div>
           <section id="profile-panel" class="profile" hidden>
             <div class="profile-head">
-              <strong>Perfil longitudinal</strong>
-              <label>Passo <input id="station-step" type="number" min="1" step="1" value="20" /> m</label>
-              <button type="button" id="btn-profile">Gerar perfil</button>
-              <button type="button" id="btn-grade-reset">Greide pelos extremos</button>
+              <strong data-i18n="profile.title">Perfil longitudinal</strong>
+              <label><span data-i18n="profile.step">Passo</span> <input id="station-step" type="number" min="1" step="1" value="20" /> m</label>
+              <button type="button" id="btn-profile" data-i18n="profile.generate">Gerar perfil</button>
+              <button type="button" id="btn-grade-reset" data-i18n="profile.reset">Greide pelos extremos</button>
             </div>
             <canvas id="profile-canvas"></canvas>
-            <p class="hint">Clique no gráfico para incluir um ponto do greide. Arraste um ponto para ajustar a cota.</p>
+            <p class="hint" data-i18n="profile.hint">Clique no gráfico para incluir um ponto do greide. Arraste um ponto para ajustar a cota.</p>
             <div id="profile-table" class="table-wrap"></div>
           </section>
           <section id="road-panel" class="profile road-panel" hidden>
             <div class="profile-head">
-              <strong>Projeto viário</strong>
+              <strong data-i18n="road.title">Projeto viário</strong>
               <div class="tabs" id="road-tabs">
-                <button type="button" data-road-tab="perfil" class="active">Perfil e greide</button>
-                <button type="button" data-road-tab="secao">Seção transversal</button>
-                <button type="button" data-road-tab="super">Superelevação</button>
-                <button type="button" data-road-tab="bruckner">Bruckner</button>
-                <button type="button" data-road-tab="notas">Notas de serviço</button>
+                <button type="button" data-road-tab="perfil" class="active" data-i18n="road.tab.profile">Perfil e greide</button>
+                <button type="button" data-road-tab="secao" data-i18n="road.tab.section">Seção transversal</button>
+                <button type="button" data-road-tab="super" data-i18n="road.tab.super">Superelevação</button>
+                <button type="button" data-road-tab="bruckner" data-i18n="road.tab.bruckner">Bruckner</button>
+                <button type="button" data-road-tab="notas" data-i18n="road.tab.notes">Notas de serviço</button>
               </div>
             </div>
             <div data-road-view="perfil">
@@ -127,15 +132,15 @@
             </div>
             <div data-road-view="secao" hidden>
               <div class="profile-head">
-                <button type="button" id="btn-section-prev">Estaca anterior</button>
-                <button type="button" id="btn-section-next">Próxima estaca</button>
+                <button type="button" id="btn-section-prev" data-i18n="road.prev">Estaca anterior</button>
+                <button type="button" id="btn-section-next" data-i18n="road.next">Próxima estaca</button>
                 <span id="section-label"></span>
               </div>
               <canvas id="road-section"></canvas>
             </div>
             <div data-road-view="super" hidden>
               <canvas id="road-super"></canvas>
-              <p class="hint">Superelevação ao longo do estaqueamento, com transição linear na clotoide ou na tangente.</p>
+              <p class="hint" data-i18n="road.super.hint">Superelevação ao longo do estaqueamento, com transição linear na clotoide ou na tangente.</p>
             </div>
             <div data-road-view="bruckner" hidden>
               <canvas id="road-bruckner"></canvas>
@@ -147,7 +152,7 @@
           </section>
           <section id="site-panel" class="profile road-panel" hidden>
             <div class="profile-head">
-              <strong>Perfil da rede e verificações de Manning</strong>
+              <strong data-i18n="site.profile">Perfil da rede e verificações de Manning</strong>
             </div>
             <canvas id="pipe-profile"></canvas>
             <div id="site-qty" class="stats"></div>
@@ -158,61 +163,61 @@
 
         <aside class="side">
           <section>
-            <h2>Camadas</h2>
+            <h2 data-i18n="layers.title">Camadas</h2>
             <div id="layers"></div>
             <form id="layer-form" class="row">
-              <input id="layer-name" placeholder="Nova camada" />
-              <button type="submit">Criar</button>
+              <input id="layer-name" data-i18n-placeholder="layers.new" placeholder="Nova camada" />
+              <button type="submit" data-i18n="layers.create">Criar</button>
             </form>
           </section>
 
           <section id="panel-hydro">
-            <h2>Hidrologia</h2>
+            <h2 data-i18n="hydro.title">Hidrologia</h2>
             <div class="stack">
-              <label>Célula do MDT <input id="hydro-cell" type="number" step="0.5" value="4" /> m</label>
-              <label>Área mínima <input id="hydro-size" type="number" step="1" value="4" /> células</label>
-              <label>Profundidade mínima <input id="hydro-depth" type="number" step="0.05" value="0.25" /> m</label>
-              <label>Intervalo de nível <input id="hydro-interval" type="number" step="0.05" value="0.25" /> m</label>
-              <label>Chuva <input id="hydro-rain" type="number" step="1" value="220" /> mm</label>
-              <label>Intensidade <input id="hydro-intensity" type="number" step="0.5" value="12" /> mm/h</label>
-              <button type="button" id="btn-hydro-detect">Detectar depressões e fill-and-spill</button>
-              <button type="button" id="btn-hydro-fill">Preencher depressões</button>
-              <button type="button" id="btn-hydro-breach">Romper depressões (breach)</button>
-              <button type="button" id="btn-hydro-burn">Queimar bueiros da drenagem</button>
-              <button type="button" id="btn-hydro-grade">Empoçamento após terraplenagem</button>
-              <label class="file-btn dark">Importar LAS, LAZ, COPC ou MDT ASCII
+              <label><span data-i18n="hydro.cell">Célula do MDT</span> <input id="hydro-cell" type="number" step="0.5" value="4" /> m</label>
+              <label><span data-i18n="hydro.size">Área mínima</span> <input id="hydro-size" type="number" step="1" value="4" /> <span data-i18n="hydro.cells">células</span></label>
+              <label><span data-i18n="hydro.depth">Profundidade mínima</span> <input id="hydro-depth" type="number" step="0.05" value="0.25" /> m</label>
+              <label><span data-i18n="hydro.interval">Intervalo de nível</span> <input id="hydro-interval" type="number" step="0.05" value="0.25" /> m</label>
+              <label><span data-i18n="hydro.rain">Chuva</span> <input id="hydro-rain" type="number" step="1" value="220" /> mm</label>
+              <label><span data-i18n="hydro.intensity">Intensidade</span> <input id="hydro-intensity" type="number" step="0.5" value="12" /> mm/h</label>
+              <button type="button" id="btn-hydro-detect" data-i18n="hydro.detect">Detectar depressões e fill-and-spill</button>
+              <button type="button" id="btn-hydro-fill" data-i18n="hydro.fill">Preencher depressões</button>
+              <button type="button" id="btn-hydro-breach" data-i18n="hydro.breach">Romper depressões (breach)</button>
+              <button type="button" id="btn-hydro-burn" data-i18n="hydro.burn">Queimar bueiros da drenagem</button>
+              <button type="button" id="btn-hydro-grade" data-i18n="hydro.grade">Empoçamento após terraplenagem</button>
+              <label class="file-btn dark"><span data-i18n="hydro.import">Importar LAS, LAZ, COPC ou MDT ASCII</span>
                 <input id="hydro-import" type="file" accept=".las,.laz,.copc.laz,.asc,.txt,.dem" hidden />
               </label>
-              <p class="hint">LAS e LAZ entram no terreno. COPC é lido quando o arquivo puder ser aberto como LAZ. O MDT ASCII usa o formato ESRI.</p>
+              <p class="hint" data-i18n="hydro.hint">LAS e LAZ entram no terreno. COPC é lido quando o arquivo puder ser aberto como LAZ. O MDT ASCII usa o formato ESRI.</p>
               <div id="hydro-stats" class="stats"></div>
             </div>
             <div id="hydro-dep-table" class="table-wrap"></div>
           </section>
 
           <section id="panel-site">
-            <h2>Platô e taludes</h2>
+            <h2 data-i18n="site.padTitle">Platô e taludes</h2>
             <div class="stack">
-              <label>Cota do platô <input id="pad-z" type="number" step="0.01" value="0" /> m</label>
-              <label><input id="pad-balance" type="checkbox" checked /> Equilibrar corte = aterro</label>
-              <label>Talude de corte 1:<input id="pad-cut" type="number" step="0.1" value="1" /></label>
-              <label>Talude de aterro 1:<input id="pad-fill" type="number" step="0.1" value="1.5" /></label>
-              <label><input id="pad-bench" type="checkbox" checked /> Banquetas</label>
-              <label>Altura da banqueta <input id="pad-bench-h" type="number" step="0.1" value="6" /> m</label>
-              <label>Largura da banqueta <input id="pad-bench-w" type="number" step="0.1" value="2.5" /> m</label>
-              <label>Declividade da banqueta <input id="pad-bench-d" type="number" step="0.1" value="2" /> %</label>
-              <button type="button" id="btn-pad-from-sel">Platô do polígono selecionado</button>
-              <button type="button" id="btn-site-calc">Calcular platô e rede</button>
+              <label><span data-i18n="site.padZ">Cota do platô</span> <input id="pad-z" type="number" step="0.01" value="0" /> m</label>
+              <label><input id="pad-balance" type="checkbox" checked /> <span data-i18n="site.balance">Equilibrar corte = aterro</span></label>
+              <label><span data-i18n="site.cutSlope">Talude de corte 1:</span><input id="pad-cut" type="number" step="0.1" value="1" /></label>
+              <label><span data-i18n="site.fillSlope">Talude de aterro 1:</span><input id="pad-fill" type="number" step="0.1" value="1.5" /></label>
+              <label><input id="pad-bench" type="checkbox" checked /> <span data-i18n="site.benches">Banquetas</span></label>
+              <label><span data-i18n="site.benchH">Altura da banqueta</span> <input id="pad-bench-h" type="number" step="0.1" value="6" /> m</label>
+              <label><span data-i18n="site.benchW">Largura da banqueta</span> <input id="pad-bench-w" type="number" step="0.1" value="2.5" /> m</label>
+              <label><span data-i18n="site.benchD">Declividade da banqueta</span> <input id="pad-bench-d" type="number" step="0.1" value="2" /> %</label>
+              <button type="button" id="btn-pad-from-sel" data-i18n="site.fromSel">Platô do polígono selecionado</button>
+              <button type="button" id="btn-site-calc" data-i18n="site.calc">Calcular platô e rede</button>
               <div id="grade-stats" class="stats"></div>
             </div>
-            <h2>Rede de drenagem e esgoto</h2>
+            <h2 data-i18n="site.netTitle">Rede de drenagem e esgoto</h2>
             <div class="stack">
-              <button type="button" id="btn-add-pv">Marcar PV</button>
-              <button type="button" id="btn-add-bl">Marcar BL</button>
-              <button type="button" id="btn-add-cl">Marcar caixa</button>
-              <button type="button" id="btn-add-pipe">Ligar as duas últimas estruturas</button>
-              <button type="button" id="btn-qty-csv">Quantitativos CSV</button>
-              <button type="button" id="btn-site-geojson">GeoJSON do platô e da rede</button>
-              <button type="button" id="btn-site-dxf">DXF do platô e da rede</button>
+              <button type="button" id="btn-add-pv" data-i18n="site.addPv">Marcar PV</button>
+              <button type="button" id="btn-add-bl" data-i18n="site.addBl">Marcar BL</button>
+              <button type="button" id="btn-add-cl" data-i18n="site.addCl">Marcar caixa</button>
+              <button type="button" id="btn-add-pipe" data-i18n="site.addPipe">Ligar as duas últimas estruturas</button>
+              <button type="button" id="btn-qty-csv" data-i18n="site.qtyCsv">Quantitativos CSV</button>
+              <button type="button" id="btn-site-geojson" data-i18n="site.geojson">GeoJSON do platô e da rede</button>
+              <button type="button" id="btn-site-dxf" data-i18n="site.dxf">DXF do platô e da rede</button>
               <div id="pipe-stats" class="stats"></div>
             </div>
             <div id="structure-table" class="table-wrap"></div>
@@ -220,59 +225,59 @@
           </section>
 
           <section id="panel-road">
-            <h2>Alinhamentos horizontais</h2>
+            <h2 data-i18n="road.alignTitle">Alinhamentos horizontais</h2>
             <div class="stack">
-              <button type="button" id="btn-road-pi">Marcar PI no mapa</button>
-              <button type="button" id="btn-road-pi-add">Incluir PI na tabela</button>
-              <button type="button" id="btn-piv-add">Incluir PIV</button>
-              <button type="button" id="btn-road-calc">Calcular alinhamento e corredor</button>
-              <button type="button" id="btn-curve-csv">Tabela de curvas CSV</button>
-              <button type="button" id="btn-curve-pdf">Tabela de curvas PDF</button>
-              <button type="button" id="btn-curve-dxf">Tabela de curvas DXF</button>
-              <button type="button" id="btn-axis-geojson">Eixo GeoJSON</button>
-              <button type="button" id="btn-notes-csv">Notas de serviço CSV</button>
+              <button type="button" id="btn-road-pi" data-i18n="road.markPi">Marcar PI no mapa</button>
+              <button type="button" id="btn-road-pi-add" data-i18n="road.addPi">Incluir PI na tabela</button>
+              <button type="button" id="btn-piv-add" data-i18n="road.addPiv">Incluir PIV</button>
+              <button type="button" id="btn-road-calc" data-i18n="road.calc">Calcular alinhamento e corredor</button>
+              <button type="button" id="btn-curve-csv" data-i18n="road.curveCsv">Tabela de curvas CSV</button>
+              <button type="button" id="btn-curve-pdf" data-i18n="road.curvePdf">Tabela de curvas PDF</button>
+              <button type="button" id="btn-curve-dxf" data-i18n="road.curveDxf">Tabela de curvas DXF</button>
+              <button type="button" id="btn-axis-geojson" data-i18n="road.axisGeo">Eixo GeoJSON</button>
+              <button type="button" id="btn-notes-csv" data-i18n="road.notesCsv">Notas de serviço CSV</button>
             </div>
             <div id="pi-table" class="table-wrap"></div>
-            <h2>Greide e PIVs</h2>
+            <h2 data-i18n="road.gradeTitle">Greide e PIVs</h2>
             <div id="piv-table" class="table-wrap"></div>
-            <h2>Seção-tipo</h2>
+            <h2 data-i18n="road.assembly">Seção-tipo</h2>
             <div class="stack road-assembly">
-              <label>Faixa esquerda <input id="asm-lane-l" type="number" step="0.05" value="3.5" /> m</label>
-              <label>Faixa direita <input id="asm-lane-r" type="number" step="0.05" value="3.5" /> m</label>
-              <label>Abaulamento <input id="asm-crown" type="number" step="0.1" value="-2" /> %</label>
-              <label>Acostamento <input id="asm-shoulder" type="number" step="0.05" value="1.5" /> m</label>
-              <label>Declividade do acostamento <input id="asm-sh-slope" type="number" step="0.1" value="-4" /> %</label>
-              <label>Sarjeta largura <input id="asm-ditch-w" type="number" step="0.05" value="0.4" /> m</label>
-              <label>Sarjeta profundidade <input id="asm-ditch-d" type="number" step="0.01" value="0.15" /> m</label>
-              <label>Talude de corte 1:<input id="asm-cut" type="number" step="0.1" value="1" /></label>
-              <label>Talude de aterro 1:<input id="asm-fill" type="number" step="0.1" value="1.5" /></label>
-              <label>Espessura do pavimento <input id="asm-pave" type="number" step="0.01" value="0.4" /> m</label>
+              <label><span data-i18n="road.laneL">Faixa esquerda</span> <input id="asm-lane-l" type="number" step="0.05" value="3.5" /> m</label>
+              <label><span data-i18n="road.laneR">Faixa direita</span> <input id="asm-lane-r" type="number" step="0.05" value="3.5" /> m</label>
+              <label><span data-i18n="road.crown">Abaulamento</span> <input id="asm-crown" type="number" step="0.1" value="-2" /> %</label>
+              <label><span data-i18n="road.shoulder">Acostamento</span> <input id="asm-shoulder" type="number" step="0.05" value="1.5" /> m</label>
+              <label><span data-i18n="road.shSlope">Declividade do acostamento</span> <input id="asm-sh-slope" type="number" step="0.1" value="-4" /> %</label>
+              <label><span data-i18n="road.ditchW">Sarjeta largura</span> <input id="asm-ditch-w" type="number" step="0.05" value="0.4" /> m</label>
+              <label><span data-i18n="road.ditchD">Sarjeta profundidade</span> <input id="asm-ditch-d" type="number" step="0.01" value="0.15" /> m</label>
+              <label><span data-i18n="site.cutSlope">Talude de corte 1:</span><input id="asm-cut" type="number" step="0.1" value="1" /></label>
+              <label><span data-i18n="site.fillSlope">Talude de aterro 1:</span><input id="asm-fill" type="number" step="0.1" value="1.5" /></label>
+              <label><span data-i18n="road.pave">Espessura do pavimento</span> <input id="asm-pave" type="number" step="0.01" value="0.4" /> m</label>
               <label>emax <input id="asm-emax" type="number" step="0.1" value="8" /> %</label>
-              <label>Velocidade <input id="asm-speed" type="number" step="1" value="60" /> km/h</label>
-              <label>Empolamento <input id="asm-swell" type="number" step="0.01" value="1.25" /></label>
+              <label><span data-i18n="road.speed">Velocidade</span> <input id="asm-speed" type="number" step="1" value="60" /> km/h</label>
+              <label><span data-i18n="road.swell">Empolamento</span> <input id="asm-swell" type="number" step="0.01" value="1.25" /></label>
             </div>
             <div id="curve-table" class="table-wrap"></div>
           </section>
 
           <section id="panel-civil">
-            <h2>Civil</h2>
+            <h2 data-i18n="civil.title">Civil</h2>
             <div class="stack">
-              <button type="button" id="btn-tin">Gerar malha TIN</button>
-              <label>Intervalo das curvas
+              <button type="button" id="btn-tin" data-i18n="civil.tin">Gerar malha TIN</button>
+              <label><span data-i18n="civil.interval">Intervalo das curvas</span>
                 <select id="contour-interval">
-                  <option value="0.5">0,5 m</option>
+                  <option value="0.5" data-i18n="contour.half">0,5 m</option>
                   <option value="1" selected>1 m</option>
                   <option value="2">2 m</option>
                   <option value="5">5 m</option>
                 </select>
               </label>
-              <button type="button" id="btn-contours">Gerar curvas de nível</button>
-              <label>Cota do platô Z
+              <button type="button" id="btn-contours" data-i18n="civil.contours">Gerar curvas de nível</button>
+              <label><span data-i18n="civil.plateauZ">Cota do platô Z</span>
                 <input id="plateau-z" type="number" step="0.01" />
               </label>
-              <button type="button" id="btn-earth">Calcular corte e aterro</button>
-              <button type="button" id="btn-earth-grade">Usar greide do eixo</button>
-              <label>Exagero vertical 3D
+              <button type="button" id="btn-earth" data-i18n="civil.earth">Calcular corte e aterro</button>
+              <button type="button" id="btn-earth-grade" data-i18n="civil.useGrade">Usar greide do eixo</button>
+              <label><span data-i18n="civil.exag">Exagero vertical 3D</span>
                 <input id="exaggeration" type="range" min="1" max="20" value="6" />
               </label>
             </div>
@@ -280,58 +285,58 @@
           </section>
 
           <section>
-            <h2>Pontos topográficos</h2>
+            <h2 data-i18n="points.title">Pontos topográficos</h2>
             <div id="points-table" class="table-wrap"></div>
           </section>
 
           <section>
-            <h2>Memorial do polígono</h2>
+            <h2 data-i18n="memorial.title">Memorial do polígono</h2>
             <div id="memorial"></div>
           </section>
 
           <section>
-            <h2>Edição</h2>
+            <h2 data-i18n="edit.title">Edição</h2>
             <div class="stack">
-              <label>Raio da concordância <input id="fillet-radius" type="number" step="0.01" value="2" /> m</label>
-              <label>Chanfro d1 <input id="chamfer-d1" type="number" step="0.01" value="1" /> m</label>
-              <label>Chanfro d2 <input id="chamfer-d2" type="number" step="0.01" value="1" /> m</label>
-              <label>Ângulo <input id="xform-angle" type="number" step="1" value="90" /> °</label>
-              <label>Fator de escala <input id="xform-scale" type="number" step="0.1" value="2" /></label>
-              <label>Hachura
+              <label><span data-i18n="edit.filletR">Raio da concordância</span> <input id="fillet-radius" type="number" step="0.01" value="2" /> m</label>
+              <label><span data-i18n="edit.chamfer1">Chanfro d1</span> <input id="chamfer-d1" type="number" step="0.01" value="1" /> m</label>
+              <label><span data-i18n="edit.chamfer2">Chanfro d2</span> <input id="chamfer-d2" type="number" step="0.01" value="1" /> m</label>
+              <label><span data-i18n="edit.angle">Ângulo</span> <input id="xform-angle" type="number" step="1" value="90" /> °</label>
+              <label><span data-i18n="edit.scale">Fator de escala</span> <input id="xform-scale" type="number" step="0.1" value="2" /></label>
+              <label><span data-i18n="edit.hatch">Hachura</span>
                 <select id="hatch-pattern">
                   <option value="ANSI31">ANSI31</option>
-                  <option value="ANSI37">ANSI37 / grade</option>
-                  <option value="CONCRETE">Concreto / pontos</option>
-                  <option value="SOIL">Solo / diagonal</option>
-                  <option value="SOLID">Sólido</option>
+                  <option value="ANSI37" data-i18n="edit.hatchGrid">ANSI37 / grade</option>
+                  <option value="CONCRETE" data-i18n="edit.hatchConcrete">Concreto / pontos</option>
+                  <option value="SOIL" data-i18n="edit.hatchSoil">Solo / diagonal</option>
+                  <option value="SOLID" data-i18n="edit.hatchSolid">Sólido</option>
                 </select>
               </label>
-              <label>Escala da hachura <input id="hatch-scale" type="number" step="0.1" value="2" /></label>
-              <label>Ângulo da hachura <input id="hatch-angle" type="number" step="1" value="45" /> °</label>
-              <label>Transparência <input id="hatch-alpha" type="number" min="0" max="0.9" step="0.05" value="0.15" /></label>
-              <button type="button" id="btn-hatch">Aplicar hachura</button>
+              <label><span data-i18n="edit.hatchScale">Escala da hachura</span> <input id="hatch-scale" type="number" step="0.1" value="2" /></label>
+              <label><span data-i18n="edit.hatchAngle">Ângulo da hachura</span> <input id="hatch-angle" type="number" step="1" value="45" /> °</label>
+              <label><span data-i18n="edit.hatchAlpha">Transparência</span> <input id="hatch-alpha" type="number" min="0" max="0.9" step="0.05" value="0.15" /></label>
+              <button type="button" id="btn-hatch" data-i18n="edit.applyHatch">Aplicar hachura</button>
             </div>
           </section>
 
           <section>
-            <h2>Blocos</h2>
+            <h2 data-i18n="blocks.title">Blocos</h2>
             <div class="stack">
-              <label>Nome do bloco <input id="block-name" placeholder="MEU_BLOCO" /></label>
-              <button type="button" id="btn-block-create">Criar bloco da seleção</button>
-              <label>Inserir
+              <label><span data-i18n="blocks.name">Nome do bloco</span> <input id="block-name" data-i18n-placeholder="blocks.placeholder" placeholder="MEU_BLOCO" /></label>
+              <button type="button" id="btn-block-create" data-i18n="blocks.create">Criar bloco da seleção</button>
+              <label><span data-i18n="blocks.insert">Inserir</span>
                 <select id="block-insert"></select>
               </label>
-              <label>Escala <input id="block-scale" type="number" step="0.1" value="4" /></label>
-              <label>Rotação <input id="block-rot" type="number" step="1" value="0" /> °</label>
-              <label>Atributo <input id="block-attr" placeholder="opcional" /></label>
-              <button type="button" id="btn-block-explode">Explodir bloco</button>
+              <label><span data-i18n="blocks.scale">Escala</span> <input id="block-scale" type="number" step="0.1" value="4" /></label>
+              <label><span data-i18n="blocks.rot">Rotação</span> <input id="block-rot" type="number" step="1" value="0" /> °</label>
+              <label><span data-i18n="blocks.attr">Atributo</span> <input id="block-attr" data-i18n-placeholder="blocks.optional" placeholder="opcional" /></label>
+              <button type="button" id="btn-block-explode" data-i18n="blocks.explode">Explodir bloco</button>
             </div>
           </section>
 
           <section>
-            <h2>Referências externas</h2>
+            <h2 data-i18n="xref.title">Referências externas</h2>
             <div class="stack">
-              <label class="file-btn dark">Anexar DXF, DWG ou GeoJSON
+              <label class="file-btn dark"><span data-i18n="xref.attach">Anexar DXF, DWG ou GeoJSON</span>
                 <input id="xref-file" type="file" accept=".dxf,.dwg,.geojson,.json" hidden />
               </label>
               <div id="xref-list"></div>
@@ -339,44 +344,44 @@
           </section>
 
           <section>
-            <h2>Cotagem técnica</h2>
+            <h2 data-i18n="dim.title">Cotagem técnica</h2>
             <div class="stack">
-              <label>Tipo
+              <label><span data-i18n="dim.kind">Tipo</span>
                 <select id="dim-kind">
-                  <option value="aligned">Alinhada</option>
-                  <option value="linear">Linear</option>
-                  <option value="angular">Angular</option>
-                  <option value="radius">Raio</option>
-                  <option value="diameter">Diâmetro</option>
-                  <option value="leader">Líder + anotação</option>
+                  <option value="aligned" data-i18n="dim.aligned">Alinhada</option>
+                  <option value="linear" data-i18n="dim.linear">Linear</option>
+                  <option value="angular" data-i18n="dim.angular">Angular</option>
+                  <option value="radius" data-i18n="dim.radius">Raio</option>
+                  <option value="diameter" data-i18n="dim.diameter">Diâmetro</option>
+                  <option value="leader" data-i18n="dim.leader">Líder + anotação</option>
                 </select>
               </label>
-              <label>Precisão <input id="dim-precision" type="number" min="0" max="4" value="2" /></label>
-              <label>Extremidade
+              <label><span data-i18n="dim.precision">Precisão</span> <input id="dim-precision" type="number" min="0" max="4" value="2" /></label>
+              <label><span data-i18n="dim.arrow">Extremidade</span>
                 <select id="dim-arrow">
-                  <option value="tick">Traço</option>
-                  <option value="seta">Seta</option>
+                  <option value="tick" data-i18n="dim.tick">Traço</option>
+                  <option value="seta" data-i18n="dim.arrowHead">Seta</option>
                 </select>
               </label>
-              <label>Altura do texto <input id="dim-height" type="number" step="0.1" value="2.5" /> m</label>
-              <label>Texto do líder <input id="leader-text" placeholder="Nota" /></label>
+              <label><span data-i18n="dim.height">Altura do texto</span> <input id="dim-height" type="number" step="0.1" value="2.5" /> m</label>
+              <label><span data-i18n="dim.leaderText">Texto do líder</span> <input id="leader-text" data-i18n-placeholder="dim.note" placeholder="Nota" /></label>
             </div>
           </section>
 
           <section id="panel-export">
-            <h2>Exportar</h2>
+            <h2 data-i18n="export.title">Exportar</h2>
             <div class="stack">
-              <label>SRC da exportação
+              <label><span data-i18n="export.crs">SRC da exportação</span>
                 <select id="export-crs"></select>
               </label>
               <button type="button" id="btn-geojson">GeoJSON</button>
-              <button type="button" id="btn-dxf">DXF (AutoCAD / QGIS)</button>
+              <button type="button" id="btn-dxf" data-i18n="export.dxf">DXF (AutoCAD / QGIS)</button>
               <button type="button" id="btn-dxf-r2010">DXF R2010 / R2018</button>
               <button type="button" id="btn-dwg">DWG</button>
-              <p class="hint">DWG é lido e gravado no navegador com a biblioteca MIT acad-ts. O DXF R2010/R2018 permanece o intercâmbio principal com AutoCAD e Civil 3D.</p>
-              <button type="button" id="btn-pdf-export">PDF da prancha</button>
-              <button type="button" id="btn-qgis">Pacote QGIS (.zip)</button>
-              <button type="button" id="btn-csv">CSV dos pontos</button>
+              <p class="hint" data-i18n="export.hint">DWG é lido e gravado no navegador com a biblioteca MIT acad-ts. O DXF R2010/R2018 permanece o intercâmbio principal com AutoCAD e Civil 3D.</p>
+              <button type="button" id="btn-pdf-export" data-i18n="export.pdf">PDF da prancha</button>
+              <button type="button" id="btn-qgis" data-i18n="export.qgis">Pacote QGIS (.zip)</button>
+              <button type="button" id="btn-csv" data-i18n="export.csv">CSV dos pontos</button>
             </div>
           </section>
         </aside>
@@ -385,69 +390,69 @@
       <footer class="status">
         <label><input id="toggle-osnap" type="checkbox" checked /> OSNAP</label>
         <label><input id="toggle-ortho" type="checkbox" /> Ortho</label>
-        <label><input id="toggle-grid" type="checkbox" checked /> Grade</label>
-        <label>Cota Z <input id="point-z" type="number" step="0.001" value="0" /></label>
+        <label><input id="toggle-grid" type="checkbox" checked /> <span data-i18n="status.grid">Grade</span></label>
+        <label><span data-i18n="status.z">Cota Z</span> <input id="point-z" type="number" step="0.001" value="0" /></label>
         <label>Offset <input id="offset-dist" type="number" step="0.01" value="2" /> m</label>
         <label>SRC
           <select id="crs"></select>
         </label>
         <span id="coords">X — &nbsp; Y — &nbsp; Z —</span>
         <form id="cmd-form">
-          <input id="cmd" autocomplete="off" spellcheck="false" placeholder="Comando: L, TR, EX, O, F, H, DIM, I" />
+          <input id="cmd" autocomplete="off" spellcheck="false" data-i18n-placeholder="status.cmd" placeholder="Comando: L, TR, EX, O, F, H, DIM, I" />
         </form>
       </footer>
-      <p class="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v1.4.0</p>
+      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v1.5.0</p>
     </div>
 
     <div id="welcome" class="modal">
       <div class="card welcome-card">
-        <p class="eyebrow">Aberto no navegador, sem instalação</p>
+        <p class="eyebrow" data-i18n="welcome.eyebrow">Aberto no navegador, sem instalação</p>
         <h1>GeoCAD Civil</h1>
-        <p>Desenho CAD, terreno, curvas de nível, perfil e volumes — com ida e volta para o QGIS.</p>
+        <p data-i18n="welcome.lead">Desenho CAD, terreno, curvas de nível, perfil e volumes — com ida e volta para o QGIS.</p>
         <div class="welcome-grid">
           <button type="button" data-sample="serra">
-            <strong>Loteamento Serra Verde</strong>
-            <span>Pontos, lotes, eixo da via e platô em terreno ondulado.</span>
+            <strong data-i18n="sample.serra.name">Loteamento Serra Verde</strong>
+            <span data-i18n="sample.serra.blurb">Pontos, lotes, eixo da via e platô em terreno ondulado.</span>
           </button>
           <button type="button" data-sample="mg">
-            <strong>Trecho Rodoviário MG-010</strong>
-            <span>Faixa levantada, eixo com curvas e greide de projeto.</span>
+            <strong data-i18n="sample.mg.name">Trecho Rodoviário MG-010</strong>
+            <span data-i18n="sample.mg.blurb">Faixa levantada, eixo com curvas e greide de projeto.</span>
           </button>
           <button type="button" data-sample="parque">
-            <strong>Rodovia Vicinal — Estrada do Parque (600 m)</strong>
-            <span>TIN, curva circular, clotoides, greide parabólico e corredor 3D.</span>
+            <strong data-i18n="sample.parque.name">Rodovia Vicinal — Estrada do Parque (600 m)</strong>
+            <span data-i18n="sample.parque.blurb">TIN, curva circular, clotoides, greide parabólico e corredor 3D.</span>
           </button>
           <button type="button" data-sample="industrial">
-            <strong>Loteamento Completo — Platô Industrial + Rede de Drenagem</strong>
-            <span>Platô com banquetas, daylight de corte e aterro, drenagem e esgoto.</span>
+            <strong data-i18n="sample.industrial.name">Loteamento Completo — Platô Industrial + Rede de Drenagem</strong>
+            <span data-i18n="sample.industrial.blurb">Platô com banquetas, daylight de corte e aterro, drenagem e esgoto.</span>
           </button>
           <button type="button" data-sample="bacias">
-            <strong>Bacias Aninhadas — Depressões e Fill-Spill</strong>
-            <span>MDT com depressões aninhadas, tempo de enchimento e caminhos de extravasamento.</span>
+            <strong data-i18n="sample.bacias.name">Bacias Aninhadas — Depressões e Fill-Spill</strong>
+            <span data-i18n="sample.bacias.blurb">MDT com depressões aninhadas, tempo de enchimento e caminhos de extravasamento.</span>
           </button>
         </div>
-        <button type="button" id="btn-blank" class="ghost">Começar um desenho em branco</button>
+        <button type="button" id="btn-blank" class="ghost" data-i18n="welcome.blank">Começar um desenho em branco</button>
       </div>
     </div>
 
     <div id="credits-modal" class="modal" hidden>
       <div class="card rattle-card">
         <header>
-          <h2>Sobre e créditos</h2>
-          <button type="button" id="btn-credits-close">Fechar</button>
+          <h2 data-i18n="credits.title">Sobre e créditos</h2>
+          <button type="button" id="btn-credits-close" data-i18n="credits.close">Fechar</button>
         </header>
-        <p>GeoCAD Civil v1.4.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
-        <p>O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, <em>Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation</em> (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
-        <p>O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate <code>las</code> (MIT) e o crate <code>laz</code> (Apache-2.0).</p>
-        <p>Referências: <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>
+        <p data-i18n="credits.lead">GeoCAD Civil v1.5.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
+        <p data-i18n="credits.hydro">O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
+        <p data-i18n="credits.license">O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate las (MIT) e o crate laz (Apache-2.0).</p>
+        <p><span data-i18n="credits.refs">Referências:</span> <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>
       </div>
     </div>
 
     <div id="rattle-modal" class="modal" hidden>
       <div class="card rattle-card">
         <header>
-          <h2>Núcleo Rattle (Contratos Formais)</h2>
-          <button type="button" id="btn-rattle-close">Fechar</button>
+          <h2 data-i18n="rattle.title">Núcleo Rattle (Contratos Formais)</h2>
+          <button type="button" id="btn-rattle-close" data-i18n="credits.close">Fechar</button>
         </header>
         <div id="rattle-badges" class="badges"></div>
         <div class="tabs" id="rattle-tabs">
@@ -465,11 +470,11 @@
     <div id="sheet-modal" class="modal" hidden>
       <div class="card sheet-card">
         <header>
-          <h2>Prancha ABNT</h2>
-          <button type="button" id="btn-sheet-close">Fechar</button>
+          <h2 data-i18n="sheet.title">Prancha ABNT</h2>
+          <button type="button" id="btn-sheet-close" data-i18n="credits.close">Fechar</button>
         </header>
         <div class="sheet-controls">
-          <label>Formato
+          <label><span data-i18n="sheet.format">Formato</span>
             <select id="sheet-size">
               <option>A4</option>
               <option selected>A3</option>
@@ -478,8 +483,8 @@
               <option>A0</option>
             </select>
           </label>
-          <label><input id="sheet-land" type="checkbox" checked /> Paisagem</label>
-          <label>Escala
+          <label><input id="sheet-land" type="checkbox" checked /> <span data-i18n="sheet.landscape">Paisagem</span></label>
+          <label><span data-i18n="sheet.scale">Escala</span>
             <select id="sheet-scale-preset">
               <option value="100">1:100</option>
               <option value="200">1:200</option>
@@ -487,23 +492,23 @@
               <option value="500" selected>1:500</option>
               <option value="1000">1:1000</option>
               <option value="2000">1:2000</option>
-              <option value="custom">Personalizada</option>
+              <option value="custom" data-i18n="sheet.custom">Personalizada</option>
             </select>
           </label>
           <label>1:
             <input id="sheet-scale" type="number" min="1" step="1" value="500" />
           </label>
-          <button type="button" id="btn-sheet-fit">Enquadrar</button>
-          <button type="button" id="btn-sheet-pdf">Exportar PDF vetorial</button>
+          <button type="button" id="btn-sheet-fit" data-i18n="sheet.fit">Enquadrar</button>
+          <button type="button" id="btn-sheet-pdf" data-i18n="sheet.pdf">Exportar PDF vetorial</button>
         </div>
         <canvas id="sheet-canvas"></canvas>
         <div class="sheet-title">
-          <p>Instituição: Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas</p>
-          <label>Projeto <input id="sheet-project" /></label>
-          <label>Prancha <input id="sheet-name" value="01" /></label>
-          <label>Data <input id="sheet-date" type="date" /></label>
-          <label>Responsável técnico <input id="sheet-resp" /></label>
-          <label>Observações <input id="sheet-notes" /></label>
+          <p data-i18n="sheet.institution">Instituição: Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas</p>
+          <label><span data-i18n="sheet.project">Projeto</span> <input id="sheet-project" /></label>
+          <label><span data-i18n="sheet.name">Prancha</span> <input id="sheet-name" value="01" /></label>
+          <label><span data-i18n="sheet.date">Data</span> <input id="sheet-date" type="date" /></label>
+          <label><span data-i18n="sheet.resp">Responsável técnico</span> <input id="sheet-resp" /></label>
+          <label><span data-i18n="sheet.notes">Observações</span> <input id="sheet-notes" /></label>
         </div>
       </div>
     </div>

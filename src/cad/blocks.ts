@@ -1,5 +1,6 @@
 import type { BlockDef, Entity, XY } from "../types";
 import { uid } from "../types";
+import { t } from "../i18n";
 
 function line(pts: XY[]): Entity {
   return { id: uid("blk"), kind: pts.length === 2 ? "line" : "polyline", layer: "0", pts };
@@ -63,14 +64,19 @@ export const BUILTIN_BLOCKS: BlockDef[] = [
   },
 ];
 
-export const BLOCK_LABELS: Record<string, string> = {
-  NORTE: "Norte magnético",
-  MARCO: "Marco geodésico",
-  POSTE: "Poste",
-  ARVORE: "Árvore",
-  PV: "PV / Poço de visita",
-  BOCA_LOBO: "Boca de lobo",
+const BLOCK_LABEL_KEYS: Record<string, string> = {
+  NORTE: "block.norte",
+  MARCO: "block.marco",
+  POSTE: "block.poste",
+  ARVORE: "block.arvore",
+  PV: "block.pv",
+  BOCA_LOBO: "block.bl",
 };
+
+export function blockLabel(name: string): string {
+  const key = BLOCK_LABEL_KEYS[name];
+  return key ? t(key) : name;
+}
 
 export function transformPoint(p: XY, insert: XY, base: XY, scale: number, rotationDeg: number): XY {
   const x = (p.x - base.x) * scale;
