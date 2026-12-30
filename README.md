@@ -28,6 +28,17 @@ O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para We
 - Greide com curvas verticais parabólicas, seção-tipo, superelevação e corredor 3D.
 - Seções transversais, notas de serviço e diagrama de Bruckner.
 
+### Fase 4 — Hidrologia de depressões
+
+- Delineação de depressões aninhadas e hierarquia de bacias (merge trees) sobre a TIN, um MDT raster ou uma nuvem LAS/LAZ.
+- Simulação fill-and-spill para um volume de chuva, com tempo de enchimento e caminhos de extravasamento no mapa e na visão 3D.
+- Roteamento Fill-Spill-Merge entre depressões e o exutório.
+- Condicionamento hidrológico: preenchimento de depressões, breach e queima de bueiros nos cruzamentos da rede de drenagem.
+- Empoçamento após a terraplenagem do platô.
+- Importação de LAS/LAZ (COPC quando o arquivo puder ser lido como LAZ) e de MDT ASCII ESRI.
+
+Os algoritmos seguem a abordagem do projeto aberto lidar-rs, de Qiusheng Wu (<https://github.com/opengeos/lidar-rs>, crate `lidar` em <https://crates.io/crates/lidar>, documentação em <https://lidar-rs.opengeos.org>), e o artigo Wu, Lane, Prenger e Zhang, *Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation* (EarthArXiv, DOI 10.31223/X5PN9K). O código-fonte do lidar-rs é MIT; o binário publicado incorpora richdem sob GPL-3.0, então o GeoCAD Civil reimplementa os algoritmos no próprio motor MIT e credita o projeto e o artigo. A leitura LAS/LAZ usa os crates `las` (MIT) e `laz` (Apache-2.0). Os avisos de terceiros estão em [NOTICE](NOTICE).
+
 ### Fase 3 — Platôs, taludes e redes
 
 - Platôs a partir de polígono fechado, com cota de projeto ou equilíbrio automático corte=aterro.
@@ -36,7 +47,7 @@ O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para We
 - Redes de drenagem pluvial e esgoto sanitário: PV, BL e caixa, tubulações de DN 150 a DN 1500, Manning, tensão trativa, recobrimento, perfil longitudinal e quantitativos de vala.
 - Exportação dos quantitativos em CSV e do platô e da rede em GeoJSON e DXF, com notas na prancha ABNT.
 
-Quatro projetos de exemplo acompanham o aplicativo: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m) e Loteamento Completo — Platô Industrial + Rede de Drenagem.
+Cinco projetos de exemplo acompanham o aplicativo: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem e Bacias Aninhadas — Depressões e Fill-Spill.
 
 ## Desenvolvimento local
 
@@ -73,7 +84,9 @@ Este projeto é distribuído sob a licença MIT. O texto completo está no arqui
 
 GeoCAD Civil is an open-source web CAD and civil engineering tool integrated with QGIS. It runs entirely in the browser. Geometry and earthwork calculations come from a Rust engine compiled to WebAssembly, with formal contracts inspired by Rattle.
 
-Main features: 2D CAD editing, hatches, blocks, external references, technical dimensions, ABNT plot sheets, Delaunay TIN, contours, longitudinal profile, road alignments with circular curves and clothoids, graded pads with benches and daylight, drainage and sewer networks with Manning checks, cut and fill earthwork, a 3D terrain viewer, and import and export of QGIS, GeoJSON, DXF, DWG and CSV.
+Main features: 2D CAD editing, hatches, blocks, external references, technical dimensions, ABNT plot sheets, Delaunay TIN, contours, longitudinal profile, road alignments with circular curves and clothoids, graded pads with benches and daylight, drainage and sewer networks with Manning checks, nested depression hydrology with fill-and-spill, cut and fill earthwork, a 3D terrain viewer, and import and export of QGIS, GeoJSON, DXF, DWG, CSV, LAS and LAZ.
+
+Hydrology follows the published approach of Qiusheng Wu's lidar-rs project and the EarthArXiv paper by Wu, Lane, Prenger and Zhang (DOI 10.31223/X5PN9K). The algorithms were reimplemented in this MIT engine; see NOTICE.
 
 Live app: [https://geografia.lat/geocad/](https://geografia.lat/geocad/)
 

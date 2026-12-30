@@ -33,7 +33,7 @@
           <span class="mark" aria-hidden="true"></span>
           <div>
             <strong>GeoCAD Civil</strong>
-            <span>CAD + Civil no navegador, integrado ao QGIS</span>
+            <span>CAD + Civil no navegador, integrado ao QGIS · v1.4.0</span>
           </div>
         </div>
         <div class="top-actions">
@@ -41,12 +41,14 @@
           <button type="button" data-sample="mg">Trecho MG-010</button>
           <button type="button" data-sample="parque">Estrada do Parque</button>
           <button type="button" data-sample="industrial">Platô Industrial</button>
+          <button type="button" data-sample="bacias">Bacias Aninhadas</button>
           <label class="file-btn">
             Importar
-            <input id="file-import" type="file" accept=".geojson,.json,.dxf,.dwg,.csv,.txt" hidden />
+            <input id="file-import" type="file" accept=".geojson,.json,.dxf,.dwg,.csv,.txt,.las,.laz,.asc" hidden />
           </label>
           <button type="button" id="btn-sheet">Prancha</button>
           <button type="button" id="btn-rattle">Núcleo Rattle</button>
+          <button type="button" id="btn-credits">Créditos</button>
           <span id="engine-badge" class="badge">Motor…</span>
         </div>
       </header>
@@ -60,6 +62,7 @@
           <button type="button" data-step="9"><b>9</b> Platô e redes</button>
         <button type="button" data-step="5"><b>5</b> Corte e Aterro</button>
         <button type="button" data-step="6"><b>6</b> Visão 3D</button>
+        <button type="button" data-step="10"><b>10</b> Hidrologia</button>
         <button type="button" data-step="7"><b>7</b> QGIS / DXF</button>
       </nav>
 
@@ -161,6 +164,29 @@
               <input id="layer-name" placeholder="Nova camada" />
               <button type="submit">Criar</button>
             </form>
+          </section>
+
+          <section id="panel-hydro">
+            <h2>Hidrologia</h2>
+            <div class="stack">
+              <label>Célula do MDT <input id="hydro-cell" type="number" step="0.5" value="4" /> m</label>
+              <label>Área mínima <input id="hydro-size" type="number" step="1" value="4" /> células</label>
+              <label>Profundidade mínima <input id="hydro-depth" type="number" step="0.05" value="0.25" /> m</label>
+              <label>Intervalo de nível <input id="hydro-interval" type="number" step="0.05" value="0.25" /> m</label>
+              <label>Chuva <input id="hydro-rain" type="number" step="1" value="220" /> mm</label>
+              <label>Intensidade <input id="hydro-intensity" type="number" step="0.5" value="12" /> mm/h</label>
+              <button type="button" id="btn-hydro-detect">Detectar depressões e fill-and-spill</button>
+              <button type="button" id="btn-hydro-fill">Preencher depressões</button>
+              <button type="button" id="btn-hydro-breach">Romper depressões (breach)</button>
+              <button type="button" id="btn-hydro-burn">Queimar bueiros da drenagem</button>
+              <button type="button" id="btn-hydro-grade">Empoçamento após terraplenagem</button>
+              <label class="file-btn dark">Importar LAS, LAZ, COPC ou MDT ASCII
+                <input id="hydro-import" type="file" accept=".las,.laz,.copc.laz,.asc,.txt,.dem" hidden />
+              </label>
+              <p class="hint">LAS e LAZ entram no terreno. COPC é lido quando o arquivo puder ser aberto como LAZ. O MDT ASCII usa o formato ESRI.</p>
+              <div id="hydro-stats" class="stats"></div>
+            </div>
+            <div id="hydro-dep-table" class="table-wrap"></div>
           </section>
 
           <section id="panel-site">
@@ -370,7 +396,7 @@
           <input id="cmd" autocomplete="off" spellcheck="false" placeholder="Comando: L, TR, EX, O, F, H, DIM, I" />
         </form>
       </footer>
-      <p class="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT</p>
+      <p class="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v1.4.0</p>
     </div>
 
     <div id="welcome" class="modal">
@@ -395,8 +421,25 @@
             <strong>Loteamento Completo — Platô Industrial + Rede de Drenagem</strong>
             <span>Platô com banquetas, daylight de corte e aterro, drenagem e esgoto.</span>
           </button>
+          <button type="button" data-sample="bacias">
+            <strong>Bacias Aninhadas — Depressões e Fill-Spill</strong>
+            <span>MDT com depressões aninhadas, tempo de enchimento e caminhos de extravasamento.</span>
+          </button>
         </div>
         <button type="button" id="btn-blank" class="ghost">Começar um desenho em branco</button>
+      </div>
+    </div>
+
+    <div id="credits-modal" class="modal" hidden>
+      <div class="card rattle-card">
+        <header>
+          <h2>Sobre e créditos</h2>
+          <button type="button" id="btn-credits-close">Fechar</button>
+        </header>
+        <p>GeoCAD Civil v1.4.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
+        <p>O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, <em>Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation</em> (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
+        <p>O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate <code>las</code> (MIT) e o crate <code>laz</code> (Apache-2.0).</p>
+        <p>Referências: <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>
       </div>
     </div>
 

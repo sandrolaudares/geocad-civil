@@ -29,7 +29,17 @@ import {
   parseGeoJson,
   parsePointsCsv,
 } from "./io/exchange";
-import { estradaDoParque, loteamentoIndustrial, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import { baciasAninhadas, estradaDoParque, loteamentoIndustrial, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import {
+  bindHydro,
+  clearHydroResult,
+  computeHydro,
+  exposeHydro,
+  hydroOverlay,
+  hydroResult,
+  importHydroFile,
+  syncHydroPanel,
+} from "./hydro/phase4";
 import {
   bindSite,
   clearSiteResult,
@@ -120,6 +130,7 @@ const hints: Record<number, string> = {
   7: "Exporte GeoJSON, DXF ou o pacote QGIS. O SRC escolhido vai nos arquivos.",
   8: "Projeto viário: marque os PIs, ajuste o greide e calcule o corredor, as seções e o diagrama de Bruckner.",
   9: "Platô e redes: calcule banquetas e daylight, marque PV e BL e confira Manning, recobrimento e quantitativos.",
+  10: "Hidrologia: detecte depressões aninhadas, simule fill-and-spill e condicione o MDT com breach ou queima de bueiro.",
 };
 
 function $(id: string): HTMLElement {
@@ -134,7 +145,7 @@ function toast(message: string): void {
   el.textContent = message;
   window.setTimeout(() => {
     el.hidden = true;
-  }, 3200);
+  }, 6000);
 }
 
 function snapshot(): string {
@@ -240,6 +251,7 @@ function redraw(): void {
     grid,
     road: roadOverlay(),
     site: siteOverlay(),
+    hydro: hydroOverlay(),
   });
   updateCoords();
 }
@@ -446,6 +458,8 @@ function renderAll(): void {
   exposeRoad();
   syncSitePanel();
   exposeSite();
+  syncHydroPanel();
+  exposeHydro();
   if (step === 6) {
     $("road-panel").hidden = true;
     $("site-panel").hidden = true;
@@ -574,7 +588,7 @@ function open3d(): void {
     showTin = true;
     const ex = Number((document.querySelector("#exaggeration") as HTMLInputElement).value) || 6;
     terrain.setVisible(true);
-    terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null, siteGrade());
+    terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null, siteGrade(), hydroOverlay());
     if (!view3dHost.querySelector("canvas")) {
       toast("A visão 3D precisa de WebGL neste navegador.");
     }
@@ -583,11 +597,12 @@ function open3d(): void {
   }
 }
 
-function loadSample(kind: "serra" | "mg" | "parque" | "industrial"): void {
+function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): void {
   pushUndo();
   clearRoadResult();
   clearSiteResult();
-  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : loteamentoIndustrial();
+  clearHydroResult();
+  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : loteamentoIndustrial();
   tin = null;
   contours = [];
   profile = null;
@@ -628,6 +643,18 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial"): void {
         toast(`${project.name} carregado.`);
       })
       .catch((err) => toast(err instanceof Error ? err.message : "não foi possível calcular o platô e a rede"));
+    return;
+  }
+  if (kind === "bacias") {
+    step = 10;
+    computeHydro("simulate", true)
+      .then(() => {
+        viewport.resize();
+        viewport.fit(project);
+        renderAll();
+        toast(`${project.name} carregado.`);
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : "não foi possível calcular a hidrologia"));
     return;
   }
   if (kind === "parque") {
@@ -1014,7 +1041,7 @@ function bind(): void {
     btn.addEventListener("click", () => setTool(btn.dataset.tool as ToolId));
   });
   document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial"));
+    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias"));
   });
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1033,6 +1060,10 @@ function bind(): void {
         if (panel) panel.hidden = false;
         if (project.site.pad || project.site.pipes.length) {
           computeSite().catch((err) => toast(err instanceof Error ? err.message : "falha no platô ou na rede"));
+        } else renderAll();
+      } else if (step === 10) {
+        if (project.points.length >= 3 && !hydroResult()) {
+          computeHydro("simulate").catch((err) => toast(err instanceof Error ? err.message : "falha na hidrologia"));
         } else renderAll();
       } else renderAll();
     });
@@ -1179,6 +1210,15 @@ function bind(): void {
     try {
       pushUndo();
       const name = file.name.toLowerCase();
+      if (name.endsWith(".las") || name.endsWith(".laz") || name.endsWith(".copc.laz") || name.endsWith(".asc")) {
+        const used = await importHydroFile(file);
+        if (used) {
+          await computeHydro("simulate", true);
+          toast(`${file.name} importado.`);
+          (ev.target as HTMLInputElement).value = "";
+          return;
+        }
+      }
       const text = name.endsWith(".dwg") ? "" : await file.text();
       if (name.endsWith(".csv") || name.endsWith(".txt")) {
         project.points.push(...parsePointsCsv(text));
@@ -1237,6 +1277,29 @@ function bind(): void {
     fit: () => viewport.fit(project),
   });
   bindRoadTabs();
+  bindHydro({
+    project: () => project,
+    points: () => surveyXYZ(),
+    gradedPoints: () => siteGrade()?.mesh.points ?? null,
+    toast,
+    pushUndo,
+    refresh: () => renderAll(),
+    applyTerrain: (pts, label) => {
+      project.points = pts.map((p, i) => ({
+        id: `MDT-${String(i + 1).padStart(4, "0")}`,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        desc: label,
+      }));
+      tin = engine.triangulate(surveyXYZ());
+      contours = engine.contours(surveyXYZ(), project.contourInterval);
+      showTin = true;
+      showContours = true;
+      viewport.fit(project);
+      renderAll();
+    },
+  });
   bindSite({
     project: () => project,
     points: () => surveyXYZ(),
@@ -1250,6 +1313,12 @@ function bind(): void {
   });
   setSheetNotes(() => [...roadNotesLines(), ...siteNotesLines()]);
   const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc };
+  $("btn-credits").addEventListener("click", () => {
+    $("credits-modal").hidden = false;
+  });
+  $("btn-credits-close").addEventListener("click", () => {
+    $("credits-modal").hidden = true;
+  });
   $("btn-rattle").addEventListener("click", () => {
     $("rattle-modal").hidden = false;
     updateRattleBadges();

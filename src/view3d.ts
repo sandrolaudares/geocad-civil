@@ -74,6 +74,12 @@ export class TerrainView {
       benches?: { x: number; y: number }[][];
       elevation?: number;
     } | null,
+    hydro?: {
+      ponds: { water: number; ring: { x: number; y: number }[] }[];
+      spillPaths: { points: { x: number; y: number }[] }[];
+      fsmPaths?: { points: { x: number; y: number }[] }[];
+      depressions: { ring: { x: number; y: number }[] }[];
+    } | null,
   ): void {
     this.exaggeration = exaggeration;
     while (this.root.children.length) {
@@ -202,6 +208,51 @@ export class TerrainView {
         const bg = new THREE.BufferGeometry();
         bg.setAttribute("position", new THREE.Float32BufferAttribute(benchPos, 3));
         this.root.add(new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: 0x6b3f16 })));
+      }
+    }
+
+    if (hydro) {
+      for (const pond of hydro.ponds) {
+        if (pond.ring.length < 3) continue;
+        const shape = new THREE.Shape();
+        pond.ring.forEach((p, i) => {
+          const x = p.x - cx;
+          const y = -(p.y - cy);
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        });
+        const geoPond = new THREE.ShapeGeometry(shape);
+        const meshPond = new THREE.Mesh(
+          geoPond,
+          new THREE.MeshLambertMaterial({ color: 0x2e78c4, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+        );
+        meshPond.rotation.x = -Math.PI / 2;
+        meshPond.position.y = (pond.water - cz) * exaggeration + 0.2;
+        this.root.add(meshPond);
+      }
+      const drawRing = (ring: { x: number; y: number }[], color: number, lift: number) => {
+        if (ring.length < 2) return;
+        const pts: number[] = [];
+        const closed = [...ring, ring[0]];
+        for (const p of closed) {
+          const z = sampleZ(tin, p.x, p.y) ?? cz;
+          pts.push(p.x - cx, (z - cz) * exaggeration + lift, -(p.y - cy));
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+        this.root.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color })));
+      };
+      for (const dep of hydro.depressions) drawRing(dep.ring, 0x0f6e56, 0.35);
+      for (const path of [...(hydro.fsmPaths ?? []), ...hydro.spillPaths]) {
+        if (path.points.length < 2) continue;
+        const curvePts: THREE.Vector3[] = [];
+        for (const p of path.points) {
+          const z = sampleZ(tin, p.x, p.y) ?? cz;
+          curvePts.push(new THREE.Vector3(p.x - cx, (z - cz) * exaggeration + 1.4, -(p.y - cy)));
+        }
+        const curve = new THREE.CatmullRomCurve3(curvePts);
+        const tube = new THREE.TubeGeometry(curve, Math.max(8, curvePts.length * 2), 2.4, 6, false);
+        this.root.add(new THREE.Mesh(tube, new THREE.MeshLambertMaterial({ color: 0xc0392b })));
       }
     }
 

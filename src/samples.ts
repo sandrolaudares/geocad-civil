@@ -480,6 +480,87 @@ export function loteamentoIndustrial(): Project {
   };
 }
 
+function basinZ(x: number, y: number, x0: number, y0: number): number {
+  const cx = x0 + 160;
+  const cy = y0 + 128;
+  let z = 88 - 0.006 * (x - x0) + 0.003 * (y - y0);
+  const r = Math.hypot(x - cx, y - cy);
+  if (r < 92) z -= 2.6 * (1 - r / 92) ** 1.15;
+  const p1 = Math.hypot(x - (cx - 32), y - cy);
+  const p2 = Math.hypot(x - (cx + 34), y - (cy + 8));
+  if (p1 < 22) z -= 1.55 * (1 - p1 / 22);
+  if (p2 < 20) z -= 1.35 * (1 - p2 / 20);
+  if (x > x0 + 248 && x < x0 + 270) z += 1.7;
+  return z;
+}
+
+export function baciasAninhadas(): Project {
+  const x0 = 612400;
+  const y0 = 7798600;
+  const points: SurveyPoint[] = [];
+  let n = 1;
+  for (let i = 0; i < 42; i++) {
+    for (let j = 0; j < 34; j++) {
+      const x = x0 + i * 8;
+      const y = y0 + j * 8;
+      points.push({
+        id: `BA-${String(n).padStart(3, "0")}`,
+        x: round(x, 3),
+        y: round(y, 3),
+        z: round(basinZ(x, y, x0, y0), 3),
+        desc: "MDT",
+      });
+      n++;
+    }
+  }
+  const zOf = (x: number, y: number) => basinZ(x, y, x0, y0);
+  const structures = [
+    { id: "BL-01", kind: "BL" as const, x: x0 + 236, y: y0 + 128, invert: round(zOf(x0 + 236, y0 + 128) - 1.4), diameter: 1.0 },
+    { id: "PV-01", kind: "PV" as const, x: x0 + 284, y: y0 + 128, invert: round(zOf(x0 + 284, y0 + 128) - 1.6), diameter: 1.2 },
+  ];
+  return {
+    name: "Bacias Aninhadas — Depressões e Fill-Spill",
+    crs: "EPSG:31983",
+    layers: defaultLayers(),
+    entities: [
+      line("EIXO", [
+        { x: x0 + 24, y: y0 + 40 },
+        { x: x0 + 300, y: y0 + 48 },
+      ], "Acesso"),
+    ],
+    points,
+    stationStep: 20,
+    contourInterval: 0.5,
+    plateauZ: null,
+    plateauId: null,
+    alignmentId: null,
+    grade: [],
+    corridorId: null,
+    road: defaultRoad(),
+    site: {
+      pad: null,
+      structures,
+      pipes: [{ id: "D-01", from: "BL-01", to: "PV-01", dn: 600, material: "Concreto", flow: 80, system: "drenagem" }],
+    },
+    blocks: [],
+    xrefs: [],
+    dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
+    sheet: {
+      size: "A3",
+      landscape: true,
+      scale: 500,
+      institution: "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+      projectName: "Bacias Aninhadas — Depressões e Fill-Spill",
+      sheetName: "01",
+      date: new Date().toISOString().slice(0, 10),
+      responsible: "",
+      notes: "Depressões aninhadas, tempo de enchimento e caminhos de extravasamento.",
+      panX: 0,
+      panY: 0,
+    },
+  };
+}
+
 export function pointsToCsv(points: SurveyPoint[]): string {
   const rows = ["id,X,Y,Z,descricao"];
   for (const p of points) {
