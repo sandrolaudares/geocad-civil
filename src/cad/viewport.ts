@@ -14,6 +14,7 @@ import { dimensionGraphics } from "./dims";
 import { formatDnitStation } from "../format";
 import type { RoadOverlay } from "../road/phase2";
 import type { SiteOverlay } from "../site/phase3";
+import type { HydroOverlay } from "../hydro/phase4";
 
 export interface SnapHit {
   point: XY;
@@ -38,6 +39,7 @@ export interface ViewportState {
   grid: boolean;
   road?: RoadOverlay | null;
   site?: SiteOverlay | null;
+  hydro?: HydroOverlay | null;
 }
 
 export class Viewport {
@@ -248,6 +250,7 @@ export class Viewport {
     if (state.profile) this.drawStations(state.profile);
     if (state.road) this.drawRoad(state.road);
     if (state.site) this.drawSite(state.site);
+    if (state.hydro) this.drawHydro(state.hydro);
     this.drawDraft(state);
     if (state.measure) this.drawMeasure(state.measure);
     if (state.snap) this.drawSnap(state.snap);
@@ -316,6 +319,60 @@ export class Viewport {
       ctx.stroke();
       ctx.fillText(`${s.kind} ${s.id}`, p.x + 7, p.y - 6);
     }
+  }
+
+  private drawHydro(hydro: HydroOverlay): void {
+    const ctx = this.ctx;
+    const fillRing = (pts: XY[], fill: string, stroke: string, width: number) => {
+      if (pts.length < 3) return;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const s = this.worldToScreen(p);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    };
+    for (const dep of hydro.depressions) {
+      const tone = dep.level >= 2 ? "rgba(29, 78, 137, 0.10)" : "rgba(15, 110, 86, 0.12)";
+      fillRing(dep.ring, tone, dep.level >= 2 ? "#1d4e89" : "#0f6e56", dep.level >= 2 ? 2.2 : 1.4);
+      if (dep.ring[0]) {
+        const s = this.worldToScreen(dep.ring[0]);
+        ctx.fillStyle = "#14352c";
+        ctx.font = "11px Outfit, sans-serif";
+        ctx.fillText(`D${dep.id} n${dep.level}`, s.x + 4, s.y - 4);
+      }
+    }
+    for (const pond of hydro.ponds) fillRing(pond.ring, "rgba(46, 120, 196, 0.38)", "#1d4e89", 1.6);
+    const strokePath = (pts: XY[], color: string, width: number) => {
+      if (pts.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const s = this.worldToScreen(p);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.stroke();
+      const a = this.worldToScreen(pts[pts.length - 2]);
+      const b = this.worldToScreen(pts[pts.length - 1]);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - 8 * Math.cos(ang - 0.4), b.y - 8 * Math.sin(ang - 0.4));
+      ctx.lineTo(b.x - 8 * Math.cos(ang + 0.4), b.y - 8 * Math.sin(ang + 0.4));
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    for (const path of hydro.fsmPaths) strokePath(path.points, "#8a5a2b", 1.4);
+    for (const path of hydro.spillPaths) strokePath(path.points, "#9c3b2e", 2.4);
   }
 
   private drawRoad(road: RoadOverlay): void {

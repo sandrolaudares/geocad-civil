@@ -13,6 +13,7 @@ mod earthwork;
 mod edit;
 mod geom;
 mod grading;
+mod hydro;
 mod pipes;
 mod profile;
 mod road;
@@ -24,6 +25,7 @@ use earthwork::cut_fill;
 use geom::{azimuth_deg, distance, memorial, Xy, Xyz};
 use profile::{grade_at, sample_alignment};
 use grading::api_grading;
+use hydro::{api_hydro, read_cloud};
 use pipes::api_pipes;
 use road::api_road;
 use serde::Deserialize;
@@ -418,6 +420,17 @@ pub fn api_pipe_network(body: &str) -> String {
     api_pipes(body)
 }
 
+pub fn api_hydrology(body: &str) -> String {
+    api_hydro(body)
+}
+
+pub fn api_read_cloud(bytes: &[u8]) -> String {
+    match read_cloud(bytes) {
+        Ok(v) => v.to_string(),
+        Err(e) => json!({"ok": false, "error": e, "nan": 0}).to_string(),
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub fn grade_pad(body: &str) -> String {
@@ -428,6 +441,18 @@ pub fn grade_pad(body: &str) -> String {
 #[wasm_bindgen]
 pub fn pipe_network(body: &str) -> String {
     api_pipes(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn hydrology(body: &str) -> String {
+    api_hydro(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn read_point_cloud(bytes: &[u8]) -> String {
+    api_read_cloud(bytes)
 }
 
 #[cfg(target_arch = "wasm32")]

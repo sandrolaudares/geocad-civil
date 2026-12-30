@@ -249,6 +249,9 @@ th:first-child, td:first-child { text-align: left; }
 .welcome-card h1 { margin: 4px 0 8px; font-size: 36px; }
 .eyebrow { margin: 0; color: var(--accent); font-size: 13px; }
 .welcome-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
+#credits-modal .card p { line-height: 1.45; }
+#credits-modal a { color: var(--accent); }
+#panel-hydro .table-wrap { max-height: 220px; }
 .welcome-grid button {
   text-align: left;
   border: 1px solid var(--line);

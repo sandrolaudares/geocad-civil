@@ -13,6 +13,8 @@ export function engine_health(): string;
 
 export function grade_pad(body: string): string;
 
+export function hydrology(body: string): string;
+
 export function measure(ax: number, ay: number, bx: number, by: number): string;
 
 export function memorial_polygon(points_json: string): string;
@@ -24,6 +26,8 @@ export function profile(points_json: string, axis_json: string, step: number): s
 export function query_cached(x: number, y: number): string;
 
 export function query_elevation(points_json: string, x: number, y: number): string;
+
+export function read_point_cloud(bytes: Uint8Array | number[]): string;
 
 export function road_design(body: string): string;
 
@@ -39,12 +43,14 @@ export interface InitOutput {
     readonly earthwork: (a: number, b: number) => [number, number];
     readonly engine_health: () => [number, number];
     readonly grade_pad: (a: number, b: number) => [number, number];
+    readonly hydrology: (a: number, b: number) => [number, number];
     readonly measure: (a: number, b: number, c: number, d: number) => [number, number];
     readonly memorial_polygon: (a: number, b: number) => [number, number];
     readonly pipe_network: (a: number, b: number) => [number, number];
     readonly profile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly query_cached: (a: number, b: number) => [number, number];
     readonly query_elevation: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly read_point_cloud: (a: number, b: number) => [number, number];
     readonly road_design: (a: number, b: number) => [number, number];
     readonly triangulate: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
