@@ -2,7 +2,7 @@
 
 Autor e coordenação: Sandro Laudares. Contato: [Laudares@pucminas.br](mailto:Laudares@pucminas.br). Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. Código: [https://github.com/sandrolaudares/geocad-civil](https://github.com/sandrolaudares/geocad-civil).
 
-GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. A versão 2.0.0 acrescenta o módulo GeoCAD Topo. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
+GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. A versão 2.2.0 acrescenta o projeto de canais abertos com hidrologia da bacia contribuinte. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
 
 English documentation: [README.en.md](README.en.md).
 
@@ -57,6 +57,16 @@ Exemplos públicos com CORS e pedidos por intervalo, sem arquivo de mundo:
 - Redes de drenagem pluvial e esgoto sanitário: PV, BL e caixa, tubulações de DN 150 a DN 1500, Manning, tensão trativa, recobrimento, perfil longitudinal e quantitativos de vala.
 - Exportação dos quantitativos em CSV e do platô e da rede em GeoJSON e DXF, com notas na prancha ABNT.
 
+### Canais abertos e hidrologia da bacia
+
+- Delineação da bacia contribuinte a partir de um exutório na TIN ou no MDT, ou polígono desenhado/importado. Área, comprimento do talvegue, declividade média e desnível.
+- Tempo de concentração por Kirpich, California Culverts Practice / Chow e Giandotti.
+- Chuva de projeto pela equação IDF `i = K·T^a/(t+b)^c`, com tempo de retorno e coeficientes editáveis. As pré-definições são exemplos; o engenheiro deve usar a IDF local.
+- Vazão de pico com escolha automática: método racional para bacias pequenas (limite padrão 2 km², configurável), racional modificado e SCS-CN / hidrograma unitário TR-55 para bacias maiores. C e CN ponderados por uso do solo editável.
+- Canal com eixo e greide, seções trapezoidal, retangular, triangular, circular aberta e composta. Manning: profundidade normal e crítica, Froude, velocidade, borda livre, tensão de arraste e velocidade admissível por revestimento. Dimensionamento da largura ou da profundidade para a vazão de projeto.
+- Seções com lâmina d'água, corte e aterro contra o terreno e volume ao longo do canal.
+- Relatório PDF, CSV das seções, DXF/DWG do canal e GeoJSON da bacia e do canal.
+
 ### GeoCAD Topo — georreferenciamento de imóvel rural
 
 - Importação de pontos XYZ/CSV, Leica GSI, IDX/IDEX, DBX quando o job é SQLite, HeXML, Topcon, South, Trimble JobXML, DC 10.70 e .job. O DBX clássico XCF/X01 não tem especificação pública; o .job da Trimble também não, e a leitura segue o enquadramento aberto do OpenFieldView.
@@ -70,7 +80,7 @@ Exemplos públicos com CORS e pedidos por intervalo, sem arquivo de mundo:
 
 A amostra Fazenda Fictícia Boa Vista é um imóvel fictício, só para demonstração.
 
-Cinco projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem e Bacias Aninhadas — Depressões e Fill-Spill.
+Seis projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem, Bacias Aninhadas — Depressões e Fill-Spill e Canal de drenagem — bacia exemplo.
 
 ## Desenvolvimento local
 

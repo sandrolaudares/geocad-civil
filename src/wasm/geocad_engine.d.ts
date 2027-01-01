@@ -19,6 +19,8 @@ export function measure(ax: number, ay: number, bx: number, by: number): string;
 
 export function memorial_polygon(points_json: string): string;
 
+export function open_channel(body: string): string;
+
 export function pipe_network(body: string): string;
 
 export function profile(points_json: string, axis_json: string, step: number): string;
@@ -50,6 +52,7 @@ export interface InitOutput {
     readonly hydrology: (a: number, b: number) => [number, number];
     readonly measure: (a: number, b: number, c: number, d: number) => [number, number];
     readonly memorial_polygon: (a: number, b: number) => [number, number];
+    readonly open_channel: (a: number, b: number) => [number, number];
     readonly pipe_network: (a: number, b: number) => [number, number];
     readonly profile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly query_cached: (a: number, b: number) => [number, number];

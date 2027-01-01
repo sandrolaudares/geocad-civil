@@ -561,6 +561,89 @@ export function baciasAninhadas(): Project {
   };
 }
 
+function canalZ(x: number, y: number, x0: number, y0: number): number {
+  const dx = x - (x0 + 280);
+  const dy = y - y0;
+  return 812 + 0.042 * dy + 0.020 * Math.abs(dx) + 0.35 * Math.sin(dx / 90) + 0.18 * Math.cos(dy / 70);
+}
+
+export function canalDrenagemExemplo(): Project {
+  const x0 = 612140;
+  const y0 = 7798120;
+  const points: SurveyPoint[] = [];
+  let n = 1;
+  for (let i = 0; i < 36; i++) {
+    for (let j = 0; j < 28; j++) {
+      const x = x0 + i * 16;
+      const y = y0 + j * 16;
+      points.push({
+        id: `CD-${String(n).padStart(3, "0")}`,
+        x: round(x, 3),
+        y: round(y, 3),
+        z: round(canalZ(x, y, x0, y0), 3),
+        desc: "MDT",
+      });
+      n++;
+    }
+  }
+  const axis = line(
+    "CANAL",
+    [
+      { x: x0 + 280, y: y0 + 400 },
+      { x: x0 + 278, y: y0 + 280 },
+      { x: x0 + 282, y: y0 + 150 },
+      { x: x0 + 280, y: y0 + 8 },
+    ],
+    "Eixo do canal",
+  );
+  return {
+    name: "Canal de drenagem — bacia exemplo",
+    crs: "EPSG:31983",
+    layers: defaultLayers(),
+    entities: [axis],
+    points,
+    stationStep: 20,
+    contourInterval: 1,
+    plateauZ: null,
+    plateauId: null,
+    alignmentId: axis.id,
+    grade: [],
+    corridorId: null,
+    road: defaultRoad(),
+    site: defaultSite(),
+    blocks: [],
+    xrefs: [],
+    dimStyle: { precision: 2, arrow: "tick", textHeight: 2.5, unit: "m" },
+    sheet: {
+      size: "A3",
+      landscape: true,
+      scale: 1000,
+      institution: "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas",
+      projectName: "Canal de drenagem — bacia exemplo",
+      sheetName: "01",
+      date: new Date().toISOString().slice(0, 10),
+      responsible: "",
+      notes: "Bacia contribuinte, tempo de concentração, IDF de exemplo, vazão de pico e canal trapezoidal.",
+      panX: 0,
+      panY: 0,
+    },
+  };
+}
+
+export function canalDrenagemSeed(): { outlet: XY; axis: XY[] } {
+  const x0 = 612140;
+  const y0 = 7798120;
+  return {
+    outlet: { x: x0 + 280, y: y0 + 8 },
+    axis: [
+      { x: x0 + 280, y: y0 + 400 },
+      { x: x0 + 278, y: y0 + 280 },
+      { x: x0 + 282, y: y0 + 150 },
+      { x: x0 + 280, y: y0 + 8 },
+    ],
+  };
+}
+
 export function pointsToCsv(points: SurveyPoint[]): string {
   const rows = ["id,X,Y,Z,descricao"];
   for (const p of points) {

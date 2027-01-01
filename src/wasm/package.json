@@ -1,5 +1,6 @@
 {
   "name": "geocad-engine",
+  "type": "module",
   "collaborators": [
     "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas"
   ],
@@ -11,7 +12,7 @@
     "geocad_engine.js",
     "geocad_engine.d.ts"
   ],
-  "module": "geocad_engine.js",
+  "main": "geocad_engine.js",
   "types": "geocad_engine.d.ts",
   "sideEffects": [
     "./snippets/*"
