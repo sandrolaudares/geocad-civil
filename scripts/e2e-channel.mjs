@@ -85,6 +85,20 @@ await page.click('.welcome-card [data-sample="canal"]');
 await page.waitForFunction(() => window.geocadChannel && window.geocadChannel.result(), { timeout: 30000 });
 const enStep = await page.$eval('[data-step="12"]', (el) => el.textContent || "");
 if (!enStep.includes("Open channels")) errors.push(`en step ${enStep}`);
+const enPanel = await page.$eval("#panel-channel", (el) => el.textContent || "");
+if (!enPanel.includes("Return period T (years)")) errors.push(`return period label: ${enPanel.slice(0, 180)}`);
+if (/\banos\b/.test(enPanel)) errors.push("Portuguese unit anos in English channel panel");
+const enLanduse = await page.$$eval("#ch-landuse input[data-k='name']", (els) => els.map((el) => el.value));
+if (enLanduse.some((name) => /\b(pastagem|cultivo|residencial)\b/.test(name))) {
+  errors.push(`Portuguese land-use names in English channel panel: ${enLanduse.join(", ")}`);
+}
+if (!enLanduse.includes("pasture") || !enLanduse.includes("residential")) {
+  errors.push(`English land-use names missing: ${enLanduse.join(", ")}`);
+}
+const enLayers = await page.$eval("#layers", (el) => el.textContent || "");
+if (!enLayers.includes("Catchment") || !enLayers.includes("Channel") || !enLayers.includes("Section")) {
+  errors.push(`English channel layers: ${enLayers.slice(0, 220)}`);
+}
 
 await browser.close();
 if (errors.length) {

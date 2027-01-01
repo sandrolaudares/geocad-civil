@@ -53,11 +53,27 @@ let axis: XY[] = [];
 let sectionIndex = 0;
 let landuse: LandUseRow[] = defaultLanduse();
 
+const LANDUSE_ALIASES: Record<string, string> = {
+  pastagem: "channel.lu.pasture",
+  pasture: "channel.lu.pasture",
+  cultivo: "channel.lu.crop",
+  crop: "channel.lu.crop",
+  residencial: "channel.lu.residential",
+  residential: "channel.lu.residential",
+  "novo uso": "channel.luNew",
+  "new use": "channel.luNew",
+};
+
+function localizeLanduseName(name: string): string {
+  const key = LANDUSE_ALIASES[name.trim().toLowerCase()];
+  return key ? t(key) : name;
+}
+
 function defaultLanduse(): LandUseRow[] {
   return [
-    { name: "pastagem", area: 18, c: 0.3, cn: 69 },
-    { name: "cultivo", area: 8, c: 0.4, cn: 78 },
-    { name: "residencial", area: 4, c: 0.55, cn: 75 },
+    { name: t("channel.lu.pasture"), area: 18, c: 0.3, cn: 69 },
+    { name: t("channel.lu.crop"), area: 8, c: 0.4, cn: 78 },
+    { name: t("channel.lu.residential"), area: 4, c: 0.55, cn: 75 },
   ];
 }
 
@@ -193,6 +209,7 @@ function readLanduse(): LandUseRow[] {
 function renderLanduse(): void {
   const table = document.getElementById("ch-landuse");
   if (!table) return;
+  landuse = landuse.map((row) => ({ ...row, name: localizeLanduseName(row.name) }));
   const body = landuse
     .map(
       (r, i) =>
@@ -299,6 +316,7 @@ function syncChannelEntities(): void {
 }
 
 export function syncChannelPanel(): void {
+  renderLanduse();
   const stats = document.getElementById("ch-stats");
   const table = document.getElementById("ch-section-table");
   const panel = document.getElementById("channel-panel");

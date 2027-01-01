@@ -63,7 +63,7 @@ export async function exportCivilIfc(host: CivilExportHost): Promise<string> {
     for (const [a, b, c] of host.tin.triangles) indices.push(a, b, c);
     items.push({
       class: "IFCGEOGRAPHICELEMENT",
-      name: "Terreno TIN",
+      name: t("bim.tinName"),
       props: { Source: "GeoCAD TIN", CRS: host.project.crs },
       positions,
       indices,
@@ -76,7 +76,7 @@ export async function exportCivilIfc(host: CivilExportHost): Promise<string> {
     for (const [a, b, c] of host.corridor.triangles) indices.push(a, b, c);
     items.push({
       class: "IFCROAD",
-      name: "Corredor viario",
+      name: t("bim.corridorName"),
       props: { Source: "GeoCAD corridor" },
       positions,
       indices,
@@ -85,7 +85,7 @@ export async function exportCivilIfc(host: CivilExportHost): Promise<string> {
     if (axis) {
       items.push({
         class: "IFCALIGNMENT",
-        name: axis.name || "Alinhamento",
+        name: axis.name || t("bim.alignmentName"),
         polyline: axis.pts.map((p) => [p.x - origin.e, p.y - origin.n, 0]),
       });
     }
@@ -93,7 +93,7 @@ export async function exportCivilIfc(host: CivilExportHost): Promise<string> {
   if (host.channel) {
     items.push({
       class: "IFCCIVILELEMENT",
-      name: "Canal de drenagem",
+      name: t("bim.channelName"),
       props: {
         yn: String(host.channel.channel.yn),
         Q: String(host.channel.peak.qPeak),
@@ -160,7 +160,7 @@ function packGlb(positions: number[], indices: number[]): Uint8Array {
   const posBytes = new Uint8Array(pos.buffer);
   const idxBytes = new Uint8Array(idx.buffer);
   const json = {
-    asset: { version: "2.0", generator: "GeoCAD Civil 2.3.1" },
+    asset: { version: "2.0", generator: "GeoCAD Civil 2.3.2" },
     buffers: [{ byteLength: posBytes.length + idxBytes.length }],
     bufferViews: [
       { buffer: 0, byteOffset: 0, byteLength: posBytes.length, target: 34962 },

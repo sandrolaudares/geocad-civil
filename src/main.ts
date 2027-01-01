@@ -336,6 +336,27 @@ const LAYER_LABEL_KEYS: Record<string, string> = {
   BLOCOS: "layer.blocks",
   CORREDOR: "layer.corridor",
   REDE: "layer.network",
+  BACIA: "layer.catchment",
+  CANAL: "layer.channel",
+  SECAO: "layer.section",
+  TIN: "layer.tin",
+  XREF: "layer.xref",
+  OFFSET: "layer.offset",
+  "0": "layer.zero",
+  LOTS: "layer.lots",
+  AXIS: "layer.axis",
+  POINTS: "layer.points",
+  CONTOURS: "layer.contours",
+  PAD: "layer.pad",
+  STATIONS: "layer.stations",
+  DIMS: "layer.dims",
+  HATCH: "layer.hatch",
+  BLOCKS: "layer.blocks",
+  CORRIDOR: "layer.corridor",
+  NETWORK: "layer.network",
+  CATCHMENT: "layer.catchment",
+  CHANNEL: "layer.channel",
+  SECTION: "layer.section",
 };
 
 function layerLabel(name: string): string {
@@ -697,6 +718,9 @@ const SAMPLE_LABELS: [string, string][] = [
   ["Eixo pelos PIs", "label.axisPi"],
   ["Platô industrial", "label.padIndustrial"],
   ["Acesso", "label.access"],
+  ["Eixo calculado", "road.axisComputed"],
+  ["Bacia contribuinte", "channel.catchmentName"],
+  ["Eixo do canal", "channel.axisName"],
 ];
 
 function sampleKindOf(name: string): string | null {
@@ -746,6 +770,9 @@ function localizeLoadedProject(): void {
     "Axis through PIs": "label.axisPi",
     "Industrial pad": "label.padIndustrial",
     Access: "label.access",
+    "Computed axis": "road.axisComputed",
+    "Contributing catchment": "channel.catchmentName",
+    "Channel alignment": "channel.axisName",
   };
   for (const [enLabel, key] of Object.entries(englishLabels)) labelMap.set(enLabel, t(key));
   for (const entity of project.entities) {
