@@ -3,6 +3,7 @@
 import JSZip from "jszip";
 import { geodeticToUtm } from "./geodesy";
 import type { TopoState } from "./types";
+import { qmlFill, qmlLine, qmlPoint, writeGeoPackage } from "./gpkg";
 
 export function parcelKml(state: TopoState): string {
   const coords = state.vertices.map((v) => `${v.lon},${v.lat},${v.h}`).join(" ");
@@ -174,21 +175,52 @@ export async function exportQgisPackage(state: TopoState): Promise<Blob> {
   <title>GeoCAD Topo — ${escapeXml(state.property.denominacao)}</title>
   <projectCrs><spatialrefsys><authid>EPSG:4674</authid></spatialrefsys></projectCrs>
   <layer-tree-group>
-    <layer-tree-layer id="v" name="Vértices" source="./vertices.geojson" providerKey="ogr" checked="Qt::Checked"/>
-    <layer-tree-layer id="p" name="Parcela" source="./parcela.geojson" providerKey="ogr" checked="Qt::Checked"/>
-    <layer-tree-layer id="l" name="Limites" source="./limites.geojson" providerKey="ogr" checked="Qt::Checked"/>
-    <layer-tree-layer id="c" name="Confrontantes" source="./confrontantes.geojson" providerKey="ogr" checked="Qt::Checked"/>
+    <layer-tree-layer id="v" name="Vértices" source="./geocad-topo.gpkg|layername=vertices" providerKey="ogr" checked="Qt::Checked"/>
+    <layer-tree-layer id="p" name="Parcela" source="./geocad-topo.gpkg|layername=parcela" providerKey="ogr" checked="Qt::Checked"/>
+    <layer-tree-layer id="l" name="Limites" source="./geocad-topo.gpkg|layername=limites" providerKey="ogr" checked="Qt::Checked"/>
+    <layer-tree-layer id="c" name="Confrontantes" source="./geocad-topo.gpkg|layername=confrontantes" providerKey="ogr" checked="Qt::Checked"/>
   </layer-tree-group>
 </qgis>`;
+  const gpkg = await writeGeoPackage([
+    {
+      name: "vertices",
+      geometry: "POINT",
+      srid: 4674,
+      styleQml: qmlPoint("180,40,40,255"),
+      features: state.vertices.map((v) => ({ geom: [[v.lon, v.lat]], props: { codigo: v.code, tipo: v.kind, metodo: v.method } })),
+    },
+    {
+      name: "parcela",
+      geometry: "POLYGON",
+      srid: 4674,
+      styleQml: qmlFill("40,120,70,80"),
+      features: [{ geom: ring, props: { nome: state.property.denominacao } }],
+    },
+    {
+      name: "limites",
+      geometry: "LINESTRING",
+      srid: 4674,
+      styleQml: qmlLine("30,30,30,255"),
+      features: state.vertices.map((v, i) => {
+        const n = state.vertices[(i + 1) % state.vertices.length];
+        return { geom: [[v.lon, v.lat], [n.lon, n.lat]], props: { limite: v.limit } };
+      }),
+    },
+    {
+      name: "confrontantes",
+      geometry: "POINT",
+      srid: 4674,
+      styleQml: qmlPoint("40,70,160,255"),
+      features: state.neighbours.map((n) => ({ geom: [[state.vertices[0]?.lon ?? 0, state.vertices[0]?.lat ?? 0]], props: { nome: n.name, matricula: n.matricula } })),
+    },
+  ]);
+  zip.file("geocad-topo.gpkg", gpkg);
   zip.file("geocad-topo.qgs", qgs);
   const qgz = await zip.generateAsync({ type: "uint8array" });
   const out = new JSZip();
   out.file("geocad-topo.qgz", qgz);
-  out.file("LEIA-ME.txt", "Pacote QGIS do GeoCAD Topo. Abra geocad-topo.qgz. Camadas em SIRGAS 2000 geográfico, com estilos no projeto.");
-  // GeoPackage mínimo: o QGIS abre o GeoJSON; o .gpkg acompanha como SQLite gerado abaixo quando possível.
-  out.file("vertices.geojson", await zip.file("vertices.geojson")!.async("string"));
-  out.file("parcela.geojson", await zip.file("parcela.geojson")!.async("string"));
-  out.file("limites.geojson", await zip.file("limites.geojson")!.async("string"));
+  out.file("geocad-topo.gpkg", gpkg);
+  out.file("LEIA-ME.txt", "Pacote QGIS do GeoCAD Topo. Abra geocad-topo.qgz. As camadas estão no GeoPackage geocad-topo.gpkg, em SIRGAS 2000, com estilos na tabela layer_styles.");
   out.file("geocad-topo.qgs", qgs);
   return out.generateAsync({ type: "blob" });
 }

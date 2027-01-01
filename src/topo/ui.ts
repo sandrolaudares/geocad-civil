@@ -7,8 +7,10 @@ import { geodeticToLtm, geodeticToRtm, geodeticToUtm, sad69ToSirgas, sglArea, si
 import { exportCar, exportQgisPackage, importCarOrShp, parcelKml } from "./gis";
 import { applyNtv2Forward, loadNtv2 } from "./ntv2";
 import { exportSigefOds, importSigefOds } from "./ods";
+import { COLLECTOR_NOTES, parseCollectorFile } from "./collectors";
 import { detectAndParse, FORMAT_NOTES } from "./parsers";
-import { incraPlanDxf, incraPlanPdf } from "./plan";
+import { incraPlanDwg, incraPlanDxf, incraPlanPdf } from "./plan";
+import { processStaticBaseline } from "./gnss";
 import { parsePppFile } from "./ppp";
 import { parseRinexNav, parseRinexObs, rinexQuality } from "./rinex";
 import { processBaseline } from "./baseline";
@@ -28,6 +30,9 @@ let host: TopoHost | null = null;
 let state: TopoState = emptyTopo();
 let tab = "projeto";
 let lastReport = "";
+let baseObsText = "";
+let roverObsText = "";
+let navText = "";
 let bound = false;
 
 export function topoState(): TopoState {
@@ -98,6 +103,7 @@ function body(issues: ReturnType<typeof validateSigef>, sgl: ReturnType<typeof s
     <button type="button" data-topo-act="car">${t("topo.exportCar")}</button>
     <label class="file-btn dark">${t("topo.importGis")}<input id="topo-gis" type="file" accept=".zip,.shp,.kml" hidden /></label>
     <button type="button" data-topo-act="dxf">${t("topo.exportDxf")}</button>
+    <button type="button" data-topo-act="dwg">${t("topo.exportDwg")}</button>
   </div>`;
 }
 
@@ -124,9 +130,12 @@ function projectForm(): string {
 
 function surveyForm(): string {
   return `<div class="stack">
-    <p class="hint">${FORMAT_NOTES.join(" ")}</p>
-    <label class="file-btn dark">${t("topo.importPoints")}<input id="topo-points" type="file" accept=".csv,.txt,.xyz,.gsi,.dat,.raw,.dc,.xml,.sdr" hidden /></label>
-    <label class="file-btn dark">${t("topo.importRinex")}<input id="topo-rinex" type="file" accept=".obs,.rnx,.o,.??o,.nav,.??n" hidden /></label>
+    <p class="hint">${FORMAT_NOTES.join(" ")} ${COLLECTOR_NOTES.join(" ")}</p>
+    <label class="file-btn dark">${t("topo.importPoints")}<input id="topo-points" type="file" accept=".csv,.txt,.xyz,.gsi,.dat,.raw,.dc,.xml,.sdr,.idx,.job,.dbx,.jxl" hidden /></label>
+    <label class="file-btn dark">${t("topo.importRinex")}<input id="topo-rinex" type="file" accept=".obs,.rnx,.o,.??o,.nav,.??n,.??o" hidden /></label>
+    <label class="file-btn dark">${t("topo.importBase")}<input id="topo-base" type="file" accept=".obs,.rnx,.??o" hidden /></label>
+    <label class="file-btn dark">${t("topo.importNav")}<input id="topo-nav" type="file" accept=".nav,.??n,.rnx" hidden /></label>
+    <button type="button" data-topo-act="baseline">${t("topo.baseline")}</button>
     <label class="file-btn dark">${t("topo.importPpp")}<input id="topo-ppp" type="file" accept=".txt,.sum,.pos,.pdf" hidden /></label>
     <button type="button" data-topo-act="traverse">${t("topo.computeTraverse")}</button>
     <button type="button" data-topo-act="sampleBook">${t("topo.sampleBook")}</button>
@@ -271,6 +280,8 @@ export function bindTopo(next: TopoHost): void {
     }
     if (input.id === "topo-points" && input.files?.[0]) void importPoints(input.files[0]);
     if (input.id === "topo-rinex" && input.files?.[0]) void importRinex(input.files[0]);
+    if (input.id === "topo-base" && input.files?.[0]) void input.files[0].text().then((text) => { baseObsText = text; host?.toast(t("topo.baseLoaded")); });
+    if (input.id === "topo-nav" && input.files?.[0]) void input.files[0].text().then((text) => { navText = text; host?.toast(t("topo.navLoaded")); });
     if (input.id === "topo-ppp" && input.files?.[0]) void importPpp(input.files[0]);
     if (input.id === "topo-ods" && input.files?.[0]) void importOds(input.files[0]);
     if (input.id === "topo-gis" && input.files?.[0]) void importGis(input.files[0]);
@@ -279,7 +290,11 @@ export function bindTopo(next: TopoHost): void {
 
 async function importPoints(file: File): Promise<void> {
   try {
-    const parsed = detectAndParse(file.name, await file.text());
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const lower = file.name.toLowerCase();
+    const parsed = /\.(idx|job|dbx|dc)$/.test(lower) || (bytes[0] === 0x53 && bytes[1] === 0x51)
+      ? await parseCollectorFile(file.name, bytes)
+      : detectAndParse(file.name, new TextDecoder().decode(bytes));
     lastReport = `${parsed.format}\n${parsed.notes.join("\n")}\n${parsed.points.map((p) => `${p.id} ${p.x} ${p.y} ${p.z}`).join("\n")}`;
     if (parsed.shots.length) state.shots = parsed.shots;
     host?.toast(`${parsed.format}: ${parsed.points.length} pontos, ${parsed.shots.length} visadas`);
@@ -296,12 +311,15 @@ async function importRinex(file: File): Promise<void> {
       const nav = parseRinexNav(text);
       lastReport = `Navegação ${nav.header.version}: ${nav.records} efemérides, satélites ${nav.satellites.join(", ")}`;
     } else {
+      roverObsText = text;
       const obs = parseRinexObs(text);
       const q = rinexQuality(obs);
       lastReport = q.notes.join("\n");
-      const base = parseRinexObs(SAMPLE_RINEX);
-      const bl = processBaseline(base, obs, { lat: -19.9, lon: -43.9, h: 850 });
-      lastReport += `\n${bl.notes.join("\n")}\nRover ${bl.rover.lat.toFixed(8)}, ${bl.rover.lon.toFixed(8)} ± ${bl.sigmaM.toFixed(2)} m`;
+      if (!navText) {
+        const base = parseRinexObs(SAMPLE_RINEX);
+        const bl = processBaseline(base, obs, { lat: -19.9, lon: -43.9, h: 850 });
+        lastReport += `\n${bl.notes.join("\n")}\nRover ${bl.rover.lat.toFixed(8)}, ${bl.rover.lon.toFixed(8)} ± ${bl.sigmaM.toFixed(2)} m`;
+      }
     }
     renderTopo();
   } catch (err) {
@@ -407,6 +425,13 @@ async function runAction(act: string): Promise<void> {
     else if (act === "kml") downloadText(parcelKml(state), "parcela.kml", "application/vnd.google-earth.kml+xml");
     else if (act === "car") downloadBlob(await exportCar(state), "car-area-imovel.zip");
     else if (act === "dxf") downloadText(incraPlanDxf(state), "planta-incra.dxf", "application/dxf");
+    else if (act === "dwg") downloadBlob(new Blob([incraPlanDwg(state).buffer as ArrayBuffer], { type: "application/acad" }), "planta-incra.dwg");
+    else if (act === "baseline") {
+      if (!baseObsText || !roverObsText || !navText) throw new Error(t("topo.baselineNeed"));
+      const fix = processStaticBaseline(parseRinexObs(baseObsText), parseRinexObs(roverObsText), navText);
+      lastReport = `${fix.status}  razão ${fix.ratio.toFixed(2)}  σ ${fix.sigmaM.toFixed(3)} m\n${fix.rover.lat.toFixed(8)}, ${fix.rover.lon.toFixed(8)}\n${fix.notes.join("\n")}`;
+      renderTopo();
+    }
     else if (act === "split") {
       const ring = state.vertices.map((v) => {
         const u = geodeticToUtm(v.lat, v.lon);

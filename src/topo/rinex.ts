@@ -71,8 +71,14 @@ export function parseRinexObs(text: string): RinexObs {
     } else if (label === "INTERVAL") header.interval = Number(line.slice(0, 10));
     else if (label === "# / TYPES OF OBSERV" || label === "SYS / # / OBS TYPES") {
       const chunk = line.slice(0, 60);
-      const types = chunk.trim().split(/\s+/).filter((t) => /^[CLDS]\d/.test(t) || /^[A-Z]\d[A-Z]$/.test(t));
+      const types = chunk.trim().split(/\s+/).filter((t) => /^[CLDPS]\d/.test(t) || /^[A-Z]\d[A-Z0-9]$/.test(t));
       header.obsTypes.push(...types);
+      const declared = Number(chunk.trim().split(/\s+/)[0]);
+      while (Number.isFinite(declared) && declared > 0 && header.obsTypes.length < declared && i + 1 < lines.length && labelOf(lines[i + 1]) === "# / TYPES OF OBSERV") {
+        i++;
+        const more = lines[i].slice(0, 60).trim().split(/\s+/).filter((t) => /^[CLDPS]\d/.test(t) || /^[A-Z]\d[A-Z0-9]$/.test(t));
+        header.obsTypes.push(...more);
+      }
     } else if (label === "TIME OF FIRST OBS") header.firstObs = headerValue(line);
     else if (label === "TIME OF LAST OBS") header.lastObs = headerValue(line);
     else if (label === "END OF HEADER") {
@@ -108,26 +114,24 @@ export function parseRinexObs(text: string): RinexObs {
       epochs.push(epoch);
       continue;
     }
-    if (!v3 && /^\s*\d/.test(line)) {
+    if (!v3 && /^ \d{2} /.test(line)) {
       const nsat = Number(line.slice(29, 32));
       const time = line.slice(1, 26).trim();
-      let satLine = line.slice(32);
-      let consumed = 0;
       const sats: string[] = [];
       const readSats = (chunk: string) => {
-        for (let k = 0; k + 3 <= chunk.length && sats.length < nsat; k += 3) {
-          const sat = chunk.slice(k, k + 3).trim();
-          if (sat) sats.push(sat);
+        const found = chunk.match(/[GREJCIS]\d{2}/g) ?? chunk.match(/\d{2}/g) ?? [];
+        for (const token of found) {
+          if (sats.length >= nsat) break;
+          sats.push(/^\d+$/.test(token) ? `G${token}` : token);
         }
       };
-      readSats(satLine);
+      const listStart = line.search(/[GREJCIS]\d{2}/);
+      readSats(listStart >= 0 ? line.slice(listStart) : line.slice(32));
       i++;
-      while (sats.length < nsat && i < lines.length) {
+      while (sats.length < nsat && i < lines.length && !/^ \d{2} /.test(lines[i])) {
         readSats(lines[i]);
         i++;
-        consumed++;
       }
-      void consumed;
       const epoch: RinexEpoch = { time, satellites: sats, values: {} };
       const perLine = 5;
       for (const sat of sats) {

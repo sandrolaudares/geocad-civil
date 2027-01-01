@@ -303,9 +303,9 @@ export function detectAndParse(filename: string, text: string, csv?: CsvOptions)
 export const FORMAT_NOTES = [
   "XYZ/CSV: colunas e separador configuráveis (vírgula, ponto e vírgula, tabulação ou espaço); decimal ponto ou vírgula.",
   "Leica GSI-8 e GSI-16: palavras 11, 21, 22, 31, 81, 82, 83, 87 e 88.",
-  "Leica IDX/DBX: exportação CSV de Id, E, N, H e código. O binário nativo IDX/DBX não é lido.",
+  "Leica IDX/IDEX: texto com a seção POINTS. DBX clássico XCF/X01 não tem especificação pública; DBX SQLite e HeXML são lidos.",
   "Topcon GTS-7 e FC: registros STN, BS, SS, HV e coordenadas em texto.",
   "South DAT/RAW: linhas de coordenadas ou de visada em texto.",
-  "Trimble: JobXML com pontos reduzidos e DC em texto com registros de coordenadas. O DC binário não é lido.",
+  "Trimble: JobXML, DC 10.70 em texto de largura fixa e .job pelo enquadramento público do OpenFieldView. O .job não tem especificação publicada pela Trimble.",
   "Nikon/Sokkia RAW texto: estações, visadas SS/SD e coordenadas.",
 ];

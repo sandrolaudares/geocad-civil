@@ -2,7 +2,7 @@
 
 Author and coordinator: Sandro Laudares. Contact: [Laudares@pucminas.br](mailto:Laudares@pucminas.br). Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. Source: [https://github.com/sandrolaudares/geocad-civil](https://github.com/sandrolaudares/geocad-civil).
 
-GeoCAD Civil is an open-source web tool for CAD drawing and civil engineering, integrated with QGIS. Version 2.0.0 adds the GeoCAD Topo module. It runs in the browser with no installation. The interface is available in Brazilian Portuguese (default) and English. Use the PT | EN switcher in the header. The choice is stored in the browser, and `?lang=en` opens the English interface. On phones and tablets the map takes most of the screen: header actions collapse into a menu, workflow steps scroll horizontally, CAD tools sit on a bottom bar with large touch targets, and layers plus tab panels open as sheets. On the 2D canvas a tap places a point, pinch zooms, Pan mode drags with one finger, and Finish (or a long press) ends a polyline. In the 3D view one finger orbits and pinch zooms.
+GeoCAD Civil is an open-source web tool for CAD drawing and civil engineering, integrated with QGIS. Version 2.1.0 extends the GeoCAD Topo module. It runs in the browser with no installation. The interface is available in Brazilian Portuguese (default) and English. Use the PT | EN switcher in the header. The choice is stored in the browser, and `?lang=en` opens the English interface. On phones and tablets the map takes most of the screen: header actions collapse into a menu, workflow steps scroll horizontally, CAD tools sit on a bottom bar with large touch targets, and layers plus tab panels open as sheets. On the 2D canvas a tap places a point, pinch zooms, Pan mode drags with one finger, and Finish (or a long press) ends a polyline. In the 3D view one finger orbits and pinch zooms.
 
 Portuguese documentation: [README.md](README.md).
 
@@ -84,14 +84,14 @@ The build lands in `dist/` and uses relative paths. The same package works at th
 
 ### GeoCAD Topo — rural property georeferencing
 
-- Point import from configurable XYZ/CSV and from text field books: Leica GSI-8/16, Leica IDX/DBX CSV, Topcon GTS-7/FC, South DAT/RAW, Trimble JobXML and text DC, Nikon/Sokkia RAW.
+- Point import from XYZ/CSV, Leica GSI, IDX/IDEX, SQLite DBX, HeXML, Topcon, South, Trimble JobXML, DC 10.70 and .job. Classic Leica DBX (XCF/X01) has no public specification. Trimble does not publish the .job format; the reader follows the open OpenFieldView notes.
 - Open, closed and linked traverses, with angular and linear closure, Bowditch, transit and least-squares adjustment, radiation and trigonometric leveling.
-- RINEX 2.11/3.x reading, quality summary, float baseline check and IBGE-PPP result import.
+- RINEX 2.11/3.x reading, static double-difference baseline with an integer-fix attempt and ratio test, and IBGE-PPP import. The 7 Dec 2026 MGBH–MGJP check stayed float, 0.53 m from the official SIRGAS baseline vector.
 - SIGEF register: vertex code, M/P/V type, method, sigmas, limits, neighbours and property data.
 - Area and perimeter in the Local Geodetic System, compared with UTM and LTM.
 - SIGEF ODS spreadsheet, validation, memorial, consent letters, monument record, report and INCRA plan.
 - Parcel division and merger, and conversions among SAD 69, Córrego Alegre, SIRGAS 2000, UTM, LTM, RTM and SGL, including IBGE NTv2 grids.
-- QGIS package and shapefile, KML and CAR import/export.
+- QGIS package with a GeoPackage and `layer_styles`, INCRA plan as PDF, DXF and DWG, and shapefile, KML and CAR import/export.
 
 The Boa Vista sample is a fictitious property, for demonstration only.
 
