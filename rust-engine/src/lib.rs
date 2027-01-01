@@ -8,6 +8,7 @@
 //!
 //! Compilação para o navegador: `wasm-pack build --target web`.
 
+mod channel;
 mod contour;
 mod earthwork;
 mod edit;
@@ -20,6 +21,7 @@ mod road;
 mod tin;
 mod topo;
 
+use channel::api_channel;
 use contour::generate_contours;
 use edit::api_cad;
 use earthwork::cut_fill;
@@ -425,6 +427,10 @@ pub fn api_hydrology(body: &str) -> String {
     api_hydro(body)
 }
 
+pub fn api_open_channel(body: &str) -> String {
+    api_channel(body)
+}
+
 pub fn api_read_cloud(bytes: &[u8]) -> String {
     match read_cloud(bytes) {
         Ok(v) => v.to_string(),
@@ -448,6 +454,12 @@ pub fn pipe_network(body: &str) -> String {
 #[wasm_bindgen]
 pub fn hydrology(body: &str) -> String {
     api_hydro(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn open_channel(body: &str) -> String {
+    api_channel(body)
 }
 
 #[cfg(target_arch = "wasm32")]

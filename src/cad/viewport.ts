@@ -15,6 +15,7 @@ import { formatDnitStation } from "../format";
 import type { RoadOverlay } from "../road/phase2";
 import type { SiteOverlay } from "../site/phase3";
 import type { HydroOverlay } from "../hydro/phase4";
+import type { ChannelOverlay } from "../channel/phase5";
 
 export interface SnapHit {
   point: XY;
@@ -40,6 +41,7 @@ export interface ViewportState {
   road?: RoadOverlay | null;
   site?: SiteOverlay | null;
   hydro?: HydroOverlay | null;
+  channel?: ChannelOverlay | null;
   underlay?: { image: CanvasImageSource; bbox: [number, number, number, number] } | null;
 }
 
@@ -253,6 +255,7 @@ export class Viewport {
     if (state.road) this.drawRoad(state.road);
     if (state.site) this.drawSite(state.site);
     if (state.hydro) this.drawHydro(state.hydro);
+    if (state.channel) this.drawChannel(state.channel);
     this.drawDraft(state);
     if (state.measure) this.drawMeasure(state.measure);
     if (state.snap) this.drawSnap(state.snap);
@@ -385,6 +388,84 @@ export class Viewport {
     };
     for (const path of hydro.fsmPaths) strokePath(path.points, "#8a5a2b", 1.4);
     for (const path of hydro.spillPaths) strokePath(path.points, "#9c3b2e", 2.4);
+  }
+
+  private drawChannel(channel: ChannelOverlay): void {
+    const ctx = this.ctx;
+    if (channel.cells?.length) {
+      ctx.fillStyle = "rgba(29, 78, 137, 0.34)";
+      for (const cell of channel.cells) {
+        const nw = this.worldToScreen({ x: cell.x, y: cell.y + cell.cell });
+        const se = this.worldToScreen({ x: cell.x + cell.cell, y: cell.y });
+        ctx.fillRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+      }
+    }
+    if (channel.ring.length >= 3 && !channel.cells?.length) {
+      ctx.beginPath();
+      channel.ring.forEach((p, i) => {
+        const s = this.worldToScreen(p);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = "rgba(29, 78, 137, 0.16)";
+      ctx.fill();
+      ctx.strokeStyle = "#1d4e89";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (channel.cells?.length) {
+      ctx.strokeStyle = "#1d4e89";
+      ctx.lineWidth = 1.6;
+      const set = new Set(channel.cells.map((c) => `${c.x.toFixed(3)},${c.y.toFixed(3)}`));
+      for (const cell of channel.cells) {
+        const edges: [XY, XY, string][] = [
+          [{ x: cell.x, y: cell.y }, { x: cell.x + cell.cell, y: cell.y }, `${cell.x.toFixed(3)},${(cell.y - cell.cell).toFixed(3)}`],
+          [{ x: cell.x + cell.cell, y: cell.y }, { x: cell.x + cell.cell, y: cell.y + cell.cell }, `${(cell.x + cell.cell).toFixed(3)},${cell.y.toFixed(3)}`],
+          [{ x: cell.x + cell.cell, y: cell.y + cell.cell }, { x: cell.x, y: cell.y + cell.cell }, `${cell.x.toFixed(3)},${(cell.y + cell.cell).toFixed(3)}`],
+          [{ x: cell.x, y: cell.y + cell.cell }, { x: cell.x, y: cell.y }, `${(cell.x - cell.cell).toFixed(3)},${cell.y.toFixed(3)}`],
+        ];
+        for (const [a, b, key] of edges) {
+          if (set.has(key)) continue;
+          const sa = this.worldToScreen(a);
+          const sb = this.worldToScreen(b);
+          ctx.beginPath();
+          ctx.moveTo(sa.x, sa.y);
+          ctx.lineTo(sb.x, sb.y);
+          ctx.stroke();
+        }
+      }
+    }
+    const stroke = (pts: XY[], color: string, width: number) => {
+      if (pts.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const s = this.worldToScreen(p);
+        if (i === 0) ctx.moveTo(s.x, s.y);
+        else ctx.lineTo(s.x, s.y);
+      });
+      ctx.stroke();
+    };
+    stroke(channel.path, "#8a5a2b", 1.6);
+    stroke(channel.axis, "#0f6e56", 2.6);
+    ctx.strokeStyle = "#b86e2a";
+    ctx.lineWidth = 1.1;
+    for (const tick of channel.sections) {
+      const a = this.worldToScreen(tick.a);
+      const b = this.worldToScreen(tick.b);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    if (channel.outlet) {
+      const p = this.worldToScreen(channel.outlet);
+      ctx.fillStyle = "#9c3b2e";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   private drawRoad(road: RoadOverlay): void {

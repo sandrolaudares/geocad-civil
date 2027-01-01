@@ -8,6 +8,7 @@ import editSrc from "../rattle-core/edit.rattle?raw";
 import corridorSrc from "../rattle-core/corridor.rattle?raw";
 import gradingSrc from "../rattle-core/grading_pipes.rattle?raw";
 import topoSrc from "../rattle-core/topo.rattle?raw";
+import channelSrc from "../rattle-core/channel.rattle?raw";
 import {
   applyOffset,
   bindPhase1,
@@ -32,7 +33,20 @@ import {
   parseGeoJson,
   parsePointsCsv,
 } from "./io/exchange";
-import { baciasAninhadas, estradaDoParque, loteamentoIndustrial, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import { baciasAninhadas, canalDrenagemExemplo, canalDrenagemSeed, estradaDoParque, loteamentoIndustrial, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import {
+  applyChannelSeed,
+  bindChannel,
+  channelNotesLines,
+  channelOverlay,
+  channelResult,
+  clearChannelResult,
+  computeChannel,
+  exposeChannel,
+  hideChannelPanel,
+  placeChannelPick,
+  syncChannelPanel,
+} from "./channel/phase5";
 import {
   bindHydro,
   clearHydroResult,
@@ -269,6 +283,7 @@ function redraw(): void {
     road: roadOverlay(),
     site: siteOverlay(),
     hydro: hydroOverlay(),
+    channel: channelOverlay(),
     underlay: rasterUnderlay,
   });
   updateCoords();
@@ -503,10 +518,15 @@ function renderAll(): void {
   exposeSite();
   syncHydroPanel();
   exposeHydro();
+  syncChannelPanel();
+  exposeChannel();
   if (step === 6) {
     $("road-panel").hidden = true;
     $("site-panel").hidden = true;
+    hideChannelPanel(true);
   }
+  hideChannelPanel(step !== 12);
+  if (step === 12) hideChannelPanel(false);
   showTopoPanel(step === 11);
   if (step !== 11) {
     const topoPanel = document.getElementById("topo-panel");
@@ -651,6 +671,7 @@ const SAMPLE_NAMES: Record<string, string[]> = {
   parque: ["Rodovia Vicinal — Estrada do Parque (600 m)", "Rodovia Vicinal — Estrada do Parque"],
   industrial: ["Loteamento Completo — Platô Industrial + Rede de Drenagem"],
   bacias: ["Bacias Aninhadas — Depressões e Fill-Spill"],
+  canal: ["Canal de drenagem — bacia exemplo"],
 };
 
 const SAMPLE_LABELS: [string, string][] = [
@@ -677,6 +698,7 @@ function sampleKindOf(name: string): string | null {
     parque: ["Local Road — Park Road (600 m)", "Local Road — Park Road"],
     industrial: ["Complete Subdivision — Industrial Pad + Drainage Network"],
     bacias: ["Nested Basins — Depressions and Fill-Spill"],
+    canal: ["Drainage channel — sample catchment"],
   };
   for (const [kind, names] of Object.entries(english)) {
     if (names.includes(name)) return kind;
@@ -692,6 +714,7 @@ function localizeLoadedProject(): void {
     if (kind === "parque") project.sheet.notes = t("sample.parque.notes");
     if (kind === "industrial") project.sheet.notes = t("sample.industrial.notes");
     if (kind === "bacias") project.sheet.notes = t("sample.bacias.notes");
+    if (kind === "canal") project.sheet.notes = t("sample.canal.notes");
   }
   const labelMap = new Map<string, string>();
   for (const [ptLabel, key] of SAMPLE_LABELS) {
@@ -723,17 +746,18 @@ function localizeLoadedProject(): void {
   }
 }
 
-function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo"): void {
+function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal"): void {
   pushUndo();
   clearRoadResult();
   clearSiteResult();
   clearHydroResult();
+  clearChannelResult();
   rasterUnderlay = null;
   cloudOverlay = null;
   lastImport = null;
   const status = document.getElementById("import-status");
   if (status) status.hidden = true;
-  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : kind === "topo" ? fictitiousProject() : loteamentoIndustrial();
+  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : kind === "canal" ? canalDrenagemExemplo() : kind === "topo" ? fictitiousProject() : loteamentoIndustrial();
   if (kind === "topo") setTopoState(fictitiousTopo());
   localizeLoadedProject();
   tin = null;
@@ -776,6 +800,20 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | 
         toast(t("sample.loaded", { name: project.name }));
       })
       .catch((err) => toast(err instanceof Error ? err.message : t("sample.siteFail")));
+    return;
+  }
+  if (kind === "canal") {
+    step = 12;
+    applyChannelSeed(canalDrenagemSeed());
+    computeChannel(false)
+      .then(() => {
+        renderAll();
+        viewport.resize();
+        viewport.fit(project);
+        redraw();
+        toast(t("sample.loaded", { name: project.name }));
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : t("sample.channelFail")));
     return;
   }
   if (kind === "bacias") {
@@ -978,6 +1016,7 @@ function applyCommand(raw: string): void {
 
 function acceptPoint(world: XY): void {
   if (placeRoadPi(world)) return;
+  if (placeChannelPick(world)) return;
   if (tool === "point") {
     addPoint(world);
     return;
@@ -1074,6 +1113,7 @@ function bind(): void {
     const world = pointerWorld(ev);
     if (placeStructure(world)) return;
     if (placeRoadPi(world)) return;
+    if (placeChannelPick(world)) return;
     if (await handlePhase1Click(phase1Host(), pointerWorld(ev))) return;
     if (tool === "select") {
       const hit = viewport.hitEntity(world, project, pointerTol().hit);
@@ -1312,7 +1352,7 @@ function bind(): void {
     btn.addEventListener("click", () => setTool(btn.dataset.tool as ToolId));
   });
   document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo"));
+    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal"));
   });
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1339,6 +1379,11 @@ function bind(): void {
       } else if (step === 11) {
         showTopoPanel(true);
         renderAll();
+      } else if (step === 12) {
+        hideChannelPanel(false);
+        if (project.points.length >= 3 && !channelResult()) {
+          computeChannel().catch((err) => toast(err instanceof Error ? err.message : t("channel.fail")));
+        } else renderAll();
       } else renderAll();
     });
   });
@@ -1584,8 +1629,30 @@ function bind(): void {
     pushUndo,
     refresh: () => renderAll(),
   });
-  setSheetNotes(() => [...roadNotesLines(), ...siteNotesLines()]);
-  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc, topo: topoSrc };
+  bindChannel({
+    project: () => project,
+    points: () => surveyXYZ(),
+    selectedPolygon: () => {
+      const ent = entityById(project, selectedId);
+      return ent && ent.kind === "polygon" ? ent.pts : null;
+    },
+    toast,
+    pushUndo,
+    refresh: () => renderAll(),
+    fit: () => viewport.fit(project),
+  });
+  document.querySelectorAll<HTMLButtonElement>("#channel-tabs [data-ch-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll<HTMLButtonElement>("#channel-tabs [data-ch-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll<HTMLElement>("#channel-panel [data-ch-view]").forEach((el) => {
+        el.hidden = el.dataset.chView !== btn.dataset.chTab;
+      });
+      syncChannelPanel();
+      redraw();
+    });
+  });
+  setSheetNotes(() => [...roadNotesLines(), ...siteNotesLines(), ...channelNotesLines()]);
+  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc, topo: topoSrc, channel: channelSrc };
   bindTopo({
     toast,
     openAbout: () => {

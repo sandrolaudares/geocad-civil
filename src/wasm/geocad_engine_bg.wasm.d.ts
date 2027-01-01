@@ -10,6 +10,7 @@ export const grade_pad: (a: number, b: number) => [number, number];
 export const hydrology: (a: number, b: number) => [number, number];
 export const measure: (a: number, b: number, c: number, d: number) => [number, number];
 export const memorial_polygon: (a: number, b: number) => [number, number];
+export const open_channel: (a: number, b: number) => [number, number];
 export const pipe_network: (a: number, b: number) => [number, number];
 export const profile: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const query_cached: (a: number, b: number) => [number, number];

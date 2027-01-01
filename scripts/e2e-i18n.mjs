@@ -74,8 +74,8 @@ if (!en.ui.table.includes("Level")) problems.push("EN table");
 if (!en.ui.step.includes("Hydrology")) problems.push("EN step");
 if (!en.welcome.includes("Nested Basins")) problems.push("EN sample name");
 if (!pt.welcome.includes("Bacias Aninhadas")) problems.push("PT sample name");
-if (afterClick !== "Credits") problems.push(`switcher click ${afterClick}`);
-if (afterReload.credits !== "Credits" || afterReload.stored !== "en") problems.push(`persist ${JSON.stringify(afterReload)}`);
+if (afterClick !== "About") problems.push(`switcher click ${afterClick}`);
+if (afterReload.credits !== "About" || afterReload.stored !== "en") problems.push(`persist ${JSON.stringify(afterReload)}`);
 if (pt.errors.length || en.errors.length) problems.push(`console ${[...pt.errors, ...en.errors].join(" | ")}`);
 
 console.log(JSON.stringify({ pt: pt.ui, en: en.ui, afterReload, problems }, null, 2));

@@ -33,7 +33,7 @@
           <span class="mark" aria-hidden="true"></span>
           <div>
             <strong>GeoCAD Civil</strong>
-            <span data-i18n="brand.tag">CAD + Civil + Topo no navegador, integrado ao QGIS · v2.1.0</span>
+            <span data-i18n="brand.tag">CAD + Civil + Topo no navegador, integrado ao QGIS · v2.2.0</span>
           </div>
         </div>
         <div class="top-end">
@@ -43,6 +43,7 @@
             <button type="button" data-sample="parque" data-i18n="sample.parque.short">Estrada do Parque</button>
             <button type="button" data-sample="industrial" data-i18n="sample.industrial.short">Platô Industrial</button>
             <button type="button" data-sample="bacias" data-i18n="sample.bacias.short">Bacias Aninhadas</button>
+            <button type="button" data-sample="canal" data-i18n="sample.canal.short">Canal de drenagem</button>
             <button type="button" data-sample="topo" data-i18n="sample.topo.short">Fazenda fictícia</button>
             <label class="file-btn">
               <span data-i18n="action.import">Importar</span>
@@ -73,6 +74,7 @@
         <button type="button" data-step="5"><b>5</b> <span data-i18n="step.5">Corte e Aterro</span></button>
         <button type="button" data-step="6"><b>6</b> <span data-i18n="step.6">Visão 3D</span></button>
         <button type="button" data-step="10"><b>10</b> <span data-i18n="step.10">Hidrologia</span></button>
+        <button type="button" data-step="12"><b>12</b> <span data-i18n="step.12">Canais / Open channels</span></button>
         <button type="button" data-step="7"><b>7</b> <span data-i18n="step.7">QGIS / DXF</span></button>
         <button type="button" data-step="11"><b>11</b> <span data-i18n="step.11">Topografia/Georreferenciamento</span></button>
       </nav>
@@ -168,6 +170,27 @@
             <div id="site-qty" class="stats"></div>
             <div id="hydro-table" class="table-wrap"></div>
           </section>
+          <section id="channel-panel" class="profile road-panel" hidden>
+            <div class="profile-head">
+              <strong data-i18n="channel.title">Canais e hidrologia da bacia</strong>
+              <div class="tabs" id="channel-tabs">
+                <button type="button" data-ch-tab="perfil" class="active" data-i18n="channel.tab.profile">Perfil</button>
+                <button type="button" data-ch-tab="secao" data-i18n="channel.tab.section">Seção</button>
+              </div>
+            </div>
+            <div data-ch-view="perfil">
+              <canvas id="channel-profile"></canvas>
+            </div>
+            <div data-ch-view="secao" hidden>
+              <div class="profile-head">
+                <button type="button" id="btn-ch-prev" data-i18n="road.prev">Estaca anterior</button>
+                <button type="button" id="btn-ch-next" data-i18n="road.next">Próxima estaca</button>
+                <span id="ch-section-label"></span>
+              </div>
+              <canvas id="channel-section"></canvas>
+            </div>
+            <div id="ch-section-table" class="table-wrap"></div>
+          </section>
           <section id="topo-panel" class="profile road-panel topo-panel" hidden></section>
           <p id="step-hint" class="step-hint">Desenhe com as ferramentas ou carregue um projeto de exemplo.</p>
           <aside id="import-status" class="import-status" hidden></aside>
@@ -185,6 +208,93 @@
               <input id="layer-name" data-i18n-placeholder="layers.new" placeholder="Nova camada" />
               <button type="submit" data-i18n="layers.create">Criar</button>
             </form>
+          </section>
+
+          <section id="panel-channel">
+            <h2 data-i18n="channel.title">Canais e hidrologia da bacia</h2>
+            <div class="stack">
+              <p class="hint" data-i18n="channel.idfWarn">Os coeficientes IDF pré-preenchidos são exemplos. Use a equação IDF local do posto pluviométrico.</p>
+              <label><span data-i18n="hydro.cell">Célula do MDT</span> <input id="ch-cell" type="number" step="0.5" value="8" /> m</label>
+              <button type="button" id="btn-ch-outlet" data-i18n="channel.pickOutletBtn">Marcar exutório no mapa</button>
+              <button type="button" id="btn-ch-poly" data-i18n="channel.usePoly">Usar polígono selecionado</button>
+              <label><input id="ch-use-poly" type="checkbox" /> <span data-i18n="channel.forcePoly">Forçar polígono da bacia</span></label>
+              <label class="file-btn dark"><span data-i18n="channel.importPoly">Importar polígono GeoJSON</span>
+                <input id="ch-import-geo" type="file" accept=".geojson,.json" hidden />
+              </label>
+              <label><span data-i18n="channel.tcMethod">Tempo de concentração</span>
+                <select id="ch-tc">
+                  <option value="kirpich">Kirpich</option>
+                  <option value="california" data-i18n="channel.tc.california">California Culverts / Chow</option>
+                  <option value="giandotti">Giandotti</option>
+                </select>
+              </label>
+              <label><span data-i18n="channel.idfPreset">Pré-definição IDF (exemplo)</span>
+                <select id="ch-idf-preset">
+                  <option value="rmbh" data-i18n="channel.idf.rmbh">Exemplo RMBH — não usar em projeto</option>
+                  <option value="litoral" data-i18n="channel.idf.litoral">Exemplo litoral — não usar em projeto</option>
+                </select>
+              </label>
+              <label>K <input id="ch-idf-k" type="number" step="1" value="1200" /></label>
+              <label>a <input id="ch-idf-a" type="number" step="0.01" value="0.15" /></label>
+              <label>b <input id="ch-idf-b" type="number" step="0.1" value="15" /></label>
+              <label>c <input id="ch-idf-c" type="number" step="0.01" value="0.75" /></label>
+              <label><span data-i18n="channel.tr">Tempo de retorno T</span> <input id="ch-tr" type="number" step="1" value="25" /> anos</label>
+              <label><span data-i18n="channel.limit">Limite racional</span> <input id="ch-limit" type="number" step="0.1" value="2" /> km²</label>
+              <label><span data-i18n="channel.method">Método de vazão</span>
+                <select id="ch-method">
+                  <option value="auto" data-i18n="channel.method.auto">Automático pela área</option>
+                  <option value="rational" data-i18n="channel.method.rational">Racional</option>
+                  <option value="modified" data-i18n="channel.method.modified">Racional modificado</option>
+                  <option value="scs" data-i18n="channel.method.scs">SCS-CN / TR-55</option>
+                </select>
+              </label>
+              <label>C <input id="ch-c" type="number" step="0.01" value="0.45" /></label>
+              <label>CN <input id="ch-cn" type="number" step="1" value="75" /></label>
+              <div id="ch-landuse" class="table-wrap"></div>
+              <button type="button" id="btn-ch-lu-add" data-i18n="channel.luAdd">Incluir uso do solo</button>
+              <button type="button" id="btn-ch-axis" data-i18n="channel.drawAxis">Desenhar eixo do canal</button>
+              <button type="button" id="btn-ch-axis-done" data-i18n="channel.finishAxis">Concluir eixo</button>
+              <label><span data-i18n="channel.section">Seção</span>
+                <select id="ch-section">
+                  <option value="trapezoidal" data-i18n="channel.sec.trap">Trapezoidal</option>
+                  <option value="rectangular" data-i18n="channel.sec.rect">Retangular</option>
+                  <option value="triangular" data-i18n="channel.sec.tri">Triangular</option>
+                  <option value="circular" data-i18n="channel.sec.circ">Circular aberta</option>
+                  <option value="compound" data-i18n="channel.sec.comp">Composta / definida pelo usuário</option>
+                </select>
+              </label>
+              <label><span data-i18n="channel.b">Largura de fundo</span> <input id="ch-b" type="number" step="0.05" value="1.2" /> m</label>
+              <label><span data-i18n="channel.z">Talude z (H:V)</span> <input id="ch-z" type="number" step="0.1" value="1.5" /></label>
+              <label><span data-i18n="channel.d">Diâmetro</span> <input id="ch-d" type="number" step="0.05" value="1.5" /> m</label>
+              <label><span data-i18n="channel.compound">Pontos da seção (x,z; …)</span> <input id="ch-compound" value="-4,2; -1.5,0; 1.5,0; 4,2" /></label>
+              <label><span data-i18n="channel.lining">Revestimento</span>
+                <select id="ch-lining">
+                  <option value="grama" data-i18n="channel.lin.grass">Grama</option>
+                  <option value="solo" data-i18n="channel.lin.earth">Solo</option>
+                  <option value="enrocamento" data-i18n="channel.lin.riprap">Enrocamento</option>
+                  <option value="gabiao" data-i18n="channel.lin.gabion">Gabião</option>
+                  <option value="concreto" data-i18n="channel.lin.concrete">Concreto</option>
+                </select>
+              </label>
+              <label><span data-i18n="channel.freeboard">Borda livre</span> <input id="ch-fb" type="number" step="0.05" value="0.30" /> m</label>
+              <label><span data-i18n="channel.size">Dimensionar</span>
+                <select id="ch-size">
+                  <option value="width" data-i18n="channel.size.width">Largura para Q e profundidade alvo</option>
+                  <option value="depth" data-i18n="channel.size.depth">Profundidade normal para Q</option>
+                  <option value="none" data-i18n="channel.size.none">Manter geometria</option>
+                </select>
+              </label>
+              <label><span data-i18n="channel.yTarget">Profundidade alvo</span> <input id="ch-y" type="number" step="0.05" value="0.90" /> m</label>
+              <label><span data-i18n="profile.step">Passo</span> <input id="ch-step" type="number" step="1" value="20" /> m</label>
+              <label><span data-i18n="site.cutSlope">Talude de corte 1:</span><input id="ch-cut" type="number" step="0.1" value="1" /></label>
+              <button type="button" id="btn-ch-calc" data-i18n="channel.calc">Calcular bacia, vazão e canal</button>
+              <button type="button" id="btn-ch-pdf" data-i18n="channel.pdf">Relatório PDF</button>
+              <button type="button" id="btn-ch-csv" data-i18n="channel.csv">CSV das seções</button>
+              <button type="button" id="btn-ch-dxf" data-i18n="channel.dxf">DXF do canal e da bacia</button>
+              <button type="button" id="btn-ch-dwg" data-i18n="channel.dwg">DWG do canal e da bacia</button>
+              <button type="button" id="btn-ch-geojson" data-i18n="channel.geojson">GeoJSON da bacia e do canal</button>
+              <div id="ch-stats" class="stats"></div>
+            </div>
           </section>
 
           <section id="panel-hydro">
@@ -433,7 +543,7 @@
           </form>
         </div>
       </footer>
-      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.1.0</p>
+      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.2.0</p>
     </div>
     <div id="sheet-backdrop" class="sheet-backdrop compact-only" hidden></div>
 
@@ -462,6 +572,10 @@
           <button type="button" data-sample="bacias">
             <strong data-i18n="sample.bacias.name">Bacias Aninhadas — Depressões e Fill-Spill</strong>
             <span data-i18n="sample.bacias.blurb">MDT com depressões aninhadas, tempo de enchimento e caminhos de extravasamento.</span>
+          </button>
+          <button type="button" data-sample="canal">
+            <strong data-i18n="sample.canal.name">Canal de drenagem — bacia exemplo</strong>
+            <span data-i18n="sample.canal.blurb">Bacia delineada, Tc, IDF de exemplo, vazão de pico e canal trapezoidal dimensionado.</span>
           </button>
           <button type="button" data-sample="topo">
             <strong data-i18n="sample.topo.name">Fazenda Fictícia Boa Vista — GeoCAD Topo</strong>
@@ -505,11 +619,11 @@
         <p><strong data-i18n="about.authorLabel">Autor e coordenação:</strong> <span data-i18n="about.author">Sandro Laudares</span></p>
         <p><strong data-i18n="about.contactLabel">Contato:</strong> <a href="mailto:Laudares@pucminas.br">Laudares@pucminas.br</a></p>
         <p data-i18n="about.affiliation">Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas</p>
-        <p data-i18n="about.version">Versão 2.1.0 — GeoCAD Civil + Topo</p>
+        <p data-i18n="about.version">Versão 2.2.0 — GeoCAD Civil + Topo + Canais</p>
         <p data-i18n="about.license">Licença MIT</p>
         <p><a href="https://github.com/sandrolaudares/geocad-civil">https://github.com/sandrolaudares/geocad-civil</a></p>
         <h3 data-i18n="credits.title">Créditos de terceiros</h3>
-        <p data-i18n="credits.lead">GeoCAD Civil v2.1.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
+        <p data-i18n="credits.lead">GeoCAD Civil v2.2.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
         <p data-i18n="credits.hydro">O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
         <p data-i18n="credits.license">O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate las (MIT) e o crate laz (Apache-2.0). COG/GeoTIFF usa geotiff.js (MIT), COPC usa copc (MIT) e laz-perf (Apache-2.0), e a reprojeção usa proj4js (MIT).</p>
         <p><span data-i18n="credits.refs">Referências:</span> <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>
@@ -531,6 +645,7 @@
           <button type="button" data-file="corridor">corridor.rattle</button>
             <button type="button" data-file="grading">grading_pipes.rattle</button>
             <button type="button" data-file="topo">topo.rattle</button>
+            <button type="button" data-file="channel">channel.rattle</button>
         </div>
         <pre id="rattle-code"></pre>
       </div>

@@ -12,6 +12,7 @@ desenho, no perfil ou no volume de terraplenagem.
 | `edit.rattle` | Raio de offset `> 0`, concordância não degenerada, hachura só em polígono fechado, escala ABNT da viewport `> 0` |
 | `corridor.rattle` | Raio mínimo para a velocidade, clotoides sem sobreposição `θs,in + θs,out < Δ`, `K = Lv / \|A\|` válido, abaulamento e fechamento do offset |
 | `grading_pipes.rattle` | Taludes positivos, banqueta com altura e largura positivas, daylight fechado, recobrimento `>= 0,90 m`, velocidade de Manning, tensão trativa e rede acíclica |
+| `channel.rattle` | Área e talvegue positivos, tc e vazão positivos, velocidade do canal na faixa do revestimento, Froude em `(0, 3)`, borda livre e volumes de corte/aterro `>= 0` |
 
 ## Por que Rattle
 

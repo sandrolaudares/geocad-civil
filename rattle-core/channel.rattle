@@ -1,0 +1,78 @@
+//! GeoCAD Civil — contratos de bacia, vazão de projeto e canal aberto.
+//!
+//! Os predicados abaixo são os mesmos checados pelo motor Rust/WASM
+//! antes de desenhar a lâmina, a seção ou o relatório.
+
+#![allow(dead_code)]
+
+/// Área da bacia e comprimento do talvegue precisam ser positivos.
+#[total]
+pub fn catchment_metrics_ok(area_m2: f64, length_m: f64) -> bool
+    requires { area_m2 == area_m2 && length_m == length_m }
+    ensures { result == (area_m2 > 0.0 && length_m > 0.0) }
+{
+    area_m2 > 0.0 && length_m > 0.0
+}
+
+/// Tempo de concentração positivo, em minutos.
+#[total]
+pub fn time_of_concentration_ok(tc_min: f64) -> bool
+    requires { tc_min == tc_min }
+    ensures { result == (tc_min > 0.0) }
+{
+    tc_min > 0.0
+}
+
+/// Intensidade IDF finita e não negativa.
+#[total]
+pub fn idf_intensity_ok(intensity_mm_h: f64) -> bool
+    requires { intensity_mm_h == intensity_mm_h }
+    ensures { result == (intensity_mm_h >= 0.0) }
+{
+    intensity_mm_h >= 0.0
+}
+
+/// Vazão de pico positiva.
+#[total]
+pub fn peak_discharge_ok(q_m3s: f64) -> bool
+    requires { q_m3s == q_m3s }
+    ensures { result == (q_m3s > 0.0) }
+{
+    q_m3s > 0.0
+}
+
+/// Velocidade média no canal entre 0,30 m/s e a velocidade admissível do revestimento.
+#[total]
+pub fn channel_velocity_ok(velocity: f64, permissible: f64) -> bool
+    requires { velocity == velocity && permissible == permissible }
+    ensures { result == (velocity >= 0.30 && velocity <= permissible) }
+{
+    velocity >= 0.30 && velocity <= permissible
+}
+
+/// Número de Froude positivo e abaixo de 3,0 no trecho de projeto.
+#[total]
+pub fn froude_ok(froude: f64) -> bool
+    requires { froude == froude }
+    ensures { result == (froude > 0.0 && froude < 3.0) }
+{
+    froude > 0.0 && froude < 3.0
+}
+
+/// Borda livre: a profundidade da seção cobre a lâmina normal.
+#[total]
+pub fn freeboard_ok(bank_depth: f64, normal_depth: f64, freeboard: f64) -> bool
+    requires { bank_depth == bank_depth && normal_depth == normal_depth && freeboard == freeboard }
+    ensures { result == (freeboard >= 0.0 && bank_depth + 1.0e-9 >= normal_depth + freeboard) }
+{
+    freeboard >= 0.0 && bank_depth + 1.0e-9 >= normal_depth + freeboard
+}
+
+/// Volumes de corte e aterro do canal não negativos.
+#[total]
+pub fn channel_earthwork_ok(cut_m3: f64, fill_m3: f64) -> bool
+    requires { cut_m3 == cut_m3 && fill_m3 == fill_m3 }
+    ensures { result == (cut_m3 >= 0.0 && fill_m3 >= 0.0) }
+{
+    cut_m3 >= 0.0 && fill_m3 >= 0.0
+}

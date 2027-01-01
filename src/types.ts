@@ -372,6 +372,9 @@ export function defaultLayers(): Layer[] {
     { name: "CORREDOR", visible: true, locked: true, color: "#1d4e89", width: 1.4 },
     { name: "OFFSET", visible: true, locked: true, color: "#9c3b2e", width: 1.6 },
     { name: "REDE", visible: true, locked: false, color: "#1d4e89", width: 1.8 },
+    { name: "BACIA", visible: true, locked: false, color: "#1d4e89", width: 2 },
+    { name: "CANAL", visible: true, locked: false, color: "#0f6e56", width: 2.4 },
+    { name: "SECAO", visible: true, locked: true, color: "#b86e2a", width: 1.2 },
   ];
 }
 

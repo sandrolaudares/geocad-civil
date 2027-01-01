@@ -2,7 +2,7 @@
 
 Author and coordinator: Sandro Laudares. Contact: [Laudares@pucminas.br](mailto:Laudares@pucminas.br). Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. Source: [https://github.com/sandrolaudares/geocad-civil](https://github.com/sandrolaudares/geocad-civil).
 
-GeoCAD Civil is an open-source web tool for CAD drawing and civil engineering, integrated with QGIS. Version 2.1.0 extends the GeoCAD Topo module. It runs in the browser with no installation. The interface is available in Brazilian Portuguese (default) and English. Use the PT | EN switcher in the header. The choice is stored in the browser, and `?lang=en` opens the English interface. On phones and tablets the map takes most of the screen: header actions collapse into a menu, workflow steps scroll horizontally, CAD tools sit on a bottom bar with large touch targets, and layers plus tab panels open as sheets. On the 2D canvas a tap places a point, pinch zooms, Pan mode drags with one finger, and Finish (or a long press) ends a polyline. In the 3D view one finger orbits and pinch zooms.
+GeoCAD Civil is an open-source web tool for CAD drawing and civil engineering, integrated with QGIS. Version 2.2.0 adds open-channel design with contributing-catchment hydrology. It runs in the browser with no installation. The interface is available in Brazilian Portuguese (default) and English. Use the PT | EN switcher in the header. The choice is stored in the browser, and `?lang=en` opens the English interface. On phones and tablets the map takes most of the screen: header actions collapse into a menu, workflow steps scroll horizontally, CAD tools sit on a bottom bar with large touch targets, and layers plus tab panels open as sheets. On the 2D canvas a tap places a point, pinch zooms, Pan mode drags with one finger, and Finish (or a long press) ends a polyline. In the 3D view one finger orbits and pinch zooms.
 
 Portuguese documentation: [README.md](README.md).
 
@@ -57,7 +57,17 @@ Public CORS-enabled samples with range requests and no world file:
 - KyFromAbove DEM COG: `https://kyfromabove.s3.us-west-2.amazonaws.com/elevation/DEM/Phase2/N160E220_2023_DEM_Phase2_cog.tif`
 - KyFromAbove COPC: `https://kyfromabove.s3.us-west-2.amazonaws.com/elevation/PointCloud/Phase2/N160E220_LAS_Phase2.copc.laz`
 
-Five sample projects ship with the app: Serra Verde Subdivision, MG-010 Highway Segment, Local Road — Park Road (600 m), Complete Subdivision — Industrial Pad + Drainage Network, and Nested Basins — Depressions and Fill-Spill.
+### Open channels and catchment hydrology
+
+- Catchment delineation from an outlet on the TIN or DEM, or from a drawn or imported polygon. Area, main flow-path length, mean slope and elevation drop.
+- Time of concentration by Kirpich, California Culverts Practice / Chow and Giandotti.
+- Design rainfall from the IDF equation `i = K·T^a/(t+b)^c`, with return period and editable coefficients. The presets are examples; the engineer must use the local IDF.
+- Peak flow with automatic method choice: Rational for small catchments (default threshold 2 km², configurable), Modified Rational and SCS-CN / TR-55 unit hydrograph for larger ones. C and CN weighted by an editable land-use table.
+- Channel alignment and grade, with trapezoidal, rectangular, triangular, open-circular and compound sections. Manning normal and critical depth, Froude, velocity, freeboard, shear stress and permissible velocity by lining. Width or depth sized for the design discharge.
+- Sections with water level, cut and fill against the terrain, and excavation volume along the channel.
+- PDF report, section CSV, DXF/DWG of the channel and GeoJSON of the catchment and channel.
+
+Six sample projects ship with the app: Serra Verde Subdivision, MG-010 Highway Segment, Local Road — Park Road (600 m), Complete Subdivision — Industrial Pad + Drainage Network, Nested Basins — Depressions and Fill-Spill, and Drainage channel — sample catchment.
 
 ## Local development
 
