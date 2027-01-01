@@ -22,6 +22,8 @@ Geometry and earthwork calculations are written in Rust and compiled to WebAssem
 - Cut and fill volumes.
 - 3D terrain view with orbit, zoom and vertical exaggeration.
 - Import of GeoJSON, DXF, CSV and DWG. Export of GeoJSON, DXF, DWG, sheet PDF and a QGIS package.
+- Import of COG and GeoTIFF from a local file or an HTTPS URL with range requests. Georeference and CRS come from the file tags; a world file (.tfw/.wld) is only a fallback. Elevation rasters become terrain; RGB imagery becomes a georeferenced plan underlay. Common compressions: Deflate, LZW and JPEG.
+- Import of COPC (LAS 1.4 with COPC VLR and hierarchy) from a local file or an HTTPS URL, reading only the octree nodes and levels needed. CRS comes from WKT or GeoKeys. Ground class 2, when present, feeds the terrain.
 - DWG reading and writing use the MIT `acad-ts` library in the browser. Exchange DXF for AutoCAD and Civil 3D is also written as R2010/R2018.
 
 ### Phase 2 — Road design
@@ -45,9 +47,13 @@ Geometry and earthwork calculations are written in Rust and compiled to WebAssem
 - Fill-Spill-Merge routing between depressions and the outlet.
 - Hydro-conditioning: depression filling, breaching, and culvert burning at drainage crossings.
 - Ponding after pad grading.
-- Import of LAS/LAZ (COPC when the file can be read as LAZ) and ESRI ASCII DEM.
+- Import of LAS/LAZ, COPC with octree and LOD reads, elevation COG/GeoTIFF and ESRI ASCII DEM.
 
-The algorithms follow the approach of Qiusheng Wu's open lidar-rs project (<https://github.com/opengeos/lidar-rs>, crate `lidar` at <https://crates.io/crates/lidar>, documentation at <https://lidar-rs.opengeos.org>) and the paper by Wu, Lane, Prenger and Zhang, *Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation* (EarthArXiv, DOI 10.31223/X5PN9K). The lidar-rs source is MIT; the published binary links richdem under GPL-3.0, so GeoCAD Civil reimplements the algorithms in its own MIT engine and credits the project and the paper. LAS/LAZ reading uses the `las` crate (MIT) and the `laz` crate (Apache-2.0). Third-party notices are in [NOTICE](NOTICE).
+The algorithms follow the approach of Qiusheng Wu's open lidar-rs project (<https://github.com/opengeos/lidar-rs>, crate `lidar` at <https://crates.io/crates/lidar>, documentation at <https://lidar-rs.opengeos.org>) and the paper by Wu, Lane, Prenger and Zhang, *Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation* (EarthArXiv, DOI 10.31223/X5PN9K). The lidar-rs source is MIT; the published binary links richdem under GPL-3.0, so GeoCAD Civil reimplements the algorithms in its own MIT engine and credits the project and the paper. LAS/LAZ reading uses the `las` crate (MIT) and the `laz` crate (Apache-2.0). COG/GeoTIFF uses `geotiff.js` (MIT), COPC uses `copc` (MIT) and `laz-perf` (Apache-2.0), and reprojection uses `proj4js` (MIT). Third-party notices are in [NOTICE](NOTICE).
+
+Public CORS-enabled samples with range requests and no world file:
+- KyFromAbove DEM COG: `https://kyfromabove.s3.us-west-2.amazonaws.com/elevation/DEM/Phase2/N160E220_2023_DEM_Phase2_cog.tif`
+- KyFromAbove COPC: `https://kyfromabove.s3.us-west-2.amazonaws.com/elevation/PointCloud/Phase2/N160E220_LAS_Phase2.copc.laz`
 
 Five sample projects ship with the app: Serra Verde Subdivision, MG-010 Highway Segment, Local Road — Park Road (600 m), Complete Subdivision — Industrial Pad + Drainage Network, and Nested Basins — Depressions and Fill-Spill.
 

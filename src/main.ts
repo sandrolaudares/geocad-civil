@@ -40,8 +40,12 @@ import {
   hydroOverlay,
   hydroResult,
   importHydroFile,
+  setHydroDemGrid,
   syncHydroPanel,
 } from "./hydro/phase4";
+import { isCopcName } from "./io/copc";
+import { isGeoTiffName } from "./io/geotiff";
+import { importCogSource, importCopcSource, type TerrainImportResult } from "./io/terrain-import";
 import {
   bindSite,
   clearSiteResult,
@@ -121,6 +125,9 @@ let undoStack: string[] = [];
 let redoStack: string[] = [];
 let currentLayer = "0";
 let nanCount = 0;
+let rasterUnderlay: { image: HTMLCanvasElement; bbox: [number, number, number, number] } | null = null;
+let cloudOverlay: { x: number; y: number; z: number }[] | null = null;
+let lastImport: TerrainImportResult | null = null;
 
 function stepHint(current: number): string {
   return t(`hint.${current}`);
@@ -245,6 +252,7 @@ function redraw(): void {
     road: roadOverlay(),
     site: siteOverlay(),
     hydro: hydroOverlay(),
+    underlay: rasterUnderlay,
   });
   updateCoords();
 }
@@ -600,7 +608,7 @@ function open3d(): void {
     showTin = true;
     const ex = Number((document.querySelector("#exaggeration") as HTMLInputElement).value) || 6;
     terrain.setVisible(true);
-    terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null, siteGrade(), hydroOverlay());
+    terrain.show(tin, contours, project.entities, ex, roadResult()?.corridor ?? null, siteGrade(), hydroOverlay(), cloudOverlay);
     if (!view3dHost.querySelector("canvas")) {
       toast(t("view3d.needGl"));
     }
@@ -692,6 +700,11 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
   clearRoadResult();
   clearSiteResult();
   clearHydroResult();
+  rasterUnderlay = null;
+  cloudOverlay = null;
+  lastImport = null;
+  const status = document.getElementById("import-status");
+  if (status) status.hidden = true;
   project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : loteamentoIndustrial();
   localizeLoadedProject();
   tin = null;
@@ -1162,6 +1175,11 @@ function bind(): void {
 
   $("btn-blank").addEventListener("click", () => {
     $("welcome").hidden = true;
+    rasterUnderlay = null;
+    cloudOverlay = null;
+    lastImport = null;
+    const status = document.getElementById("import-status");
+    if (status) status.hidden = true;
     project = emptyProject();
     viewport.fit(project);
     renderAll();
@@ -1301,6 +1319,11 @@ function bind(): void {
     try {
       pushUndo();
       const name = file.name.toLowerCase();
+      if (isGeoTiffName(name) || isCopcName(name)) {
+        await applyRemoteImport({ file });
+        (ev.target as HTMLInputElement).value = "";
+        return;
+      }
       if (name.endsWith(".las") || name.endsWith(".laz") || name.endsWith(".copc.laz") || name.endsWith(".asc")) {
         const used = await importHydroFile(file);
         if (used) {
@@ -1358,6 +1381,7 @@ function bind(): void {
     downloadText(pointsToCsv(project.points), "pontos-xyz.csv", "text/csv");
   });
 
+  bindRemoteImport();
   bindPhase1(phase1Host());
   bindRoad({
     project: () => project,
@@ -1376,19 +1400,7 @@ function bind(): void {
     pushUndo,
     refresh: () => renderAll(),
     applyTerrain: (pts, label) => {
-      project.points = pts.map((p, i) => ({
-        id: `MDT-${String(i + 1).padStart(4, "0")}`,
-        x: p.x,
-        y: p.y,
-        z: p.z,
-        desc: label,
-      }));
-      tin = engine.triangulate(surveyXYZ());
-      contours = engine.contours(surveyXYZ(), project.contourInterval);
-      showTin = true;
-      showContours = true;
-      viewport.fit(project);
-      renderAll();
+      applyTerrainPoints(pts, label);
     },
   });
   bindSite({
@@ -1543,6 +1555,140 @@ function fillCrs(): void {
   (document.querySelector("#export-crs") as HTMLSelectElement).innerHTML = options;
 }
 
+function ensureCrsOption(id: string, label: string): void {
+  for (const sel of ["#crs", "#export-crs"]) {
+    const el = document.querySelector<HTMLSelectElement>(sel);
+    if (!el) continue;
+    if (![...el.options].some((opt) => opt.value === id)) {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = `${label} (${id})`;
+      el.appendChild(opt);
+    }
+  }
+}
+
+function applyTerrainPoints(pts: { x: number; y: number; z: number }[], label: string): void {
+  project.points = pts.map((p, i) => ({
+    id: `MDT-${String(i + 1).padStart(4, "0")}`,
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    desc: label,
+  }));
+  tin = engine.triangulate(surveyXYZ());
+  contours = engine.contours(surveyXYZ(), project.contourInterval);
+  showTin = true;
+  showContours = true;
+  viewport.fit(project);
+  renderAll();
+}
+
+function underlayCanvas(rgba: Uint8ClampedArray, width: number, height: number): HTMLCanvasElement {
+  const canvasEl = document.createElement("canvas");
+  canvasEl.width = width;
+  canvasEl.height = height;
+  const ctx = canvasEl.getContext("2d");
+  if (!ctx) throw new Error("canvas 2D indisponível");
+  const image = ctx.createImageData(width, height);
+  image.data.set(rgba);
+  ctx.putImageData(image, 0, 0);
+  return canvasEl;
+}
+
+function renderImportStatus(result: TerrainImportResult): void {
+  const box = document.getElementById("import-status");
+  if (!box) return;
+  box.hidden = false;
+  const world = result.noWorldFile ? t("import.noWorldFile") : t("import.worldFileUsed");
+  const lod = result.kind === "copc" ? ` · LOD ${result.detail.lod} · ${result.detail.kept}/${result.detail.filePoints}` : "";
+  const overview = result.kind !== "copc" ? ` · overview ${result.detail.overview}` : "";
+  const source = result.source.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+  box.innerHTML = [
+    `<strong>${result.kind === "copc" ? "COPC" : "COG / GeoTIFF"}</strong>`,
+    `<div>${t("import.source")}: ${source}</div>`,
+    `<div>${t("import.crsFile")}: ${result.crs ?? "—"} · ${result.crsLabel}</div>`,
+    `<div>${world}${overview}${lod}</div>`,
+    result.reprojected ? `<div>${t("import.reprojected", { crs: result.projectCrs })}</div>` : "",
+  ].join("");
+}
+
+async function applyRemoteImport(input: { file?: File; url?: string; worldFile?: File | null }): Promise<void> {
+  const name = (input.file?.name || input.url || "").toLowerCase();
+  const worldFileText = input.worldFile ? await input.worldFile.text() : null;
+  const existing = surveyXYZ();
+  const result = isCopcName(name) || name.includes(".copc")
+    ? await importCopcSource({ file: input.file, url: input.url }, project.crs, existing)
+    : await importCogSource({ file: input.file, url: input.url, worldFileText }, project.crs, existing);
+  lastImport = result;
+  if (result.crs && project.points.length === 0) {
+    ensureCrsOption(result.crs, result.crsLabel);
+    project.crs = result.crs;
+  } else if (result.projectCrs !== project.crs) {
+    ensureCrsOption(result.projectCrs, result.crsLabel);
+    project.crs = result.projectCrs;
+  }
+  rasterUnderlay = result.underlay
+    ? { image: underlayCanvas(result.underlay.rgba, result.underlay.width, result.underlay.height), bbox: result.underlay.bbox }
+    : rasterUnderlay;
+  cloudOverlay = result.cloud;
+  setHydroDemGrid(result.demGrid);
+  if (result.points.length >= 3) applyTerrainPoints(result.points, result.summary);
+  else {
+    viewport.fitPoints([
+      { x: result.underlay?.bbox[0] ?? 0, y: result.underlay?.bbox[1] ?? 0 },
+      { x: result.underlay?.bbox[2] ?? 1, y: result.underlay?.bbox[3] ?? 1 },
+    ]);
+    renderAll();
+  }
+  renderImportStatus(result);
+  toast(t("import.done", { name: input.file?.name || input.url || "COG/COPC" }));
+}
+
+function bindRemoteImport(): void {
+  const modal = document.getElementById("import-modal");
+  $("btn-remote-import").addEventListener("click", () => {
+    if (modal) modal.hidden = false;
+  });
+  $("btn-import-close").addEventListener("click", () => {
+    if (modal) modal.hidden = true;
+  });
+  $("btn-import-url").addEventListener("click", async () => {
+    const url = (document.querySelector("#import-url") as HTMLInputElement).value.trim();
+    if (!url) return;
+    try {
+      pushUndo();
+      $("import-progress").textContent = t("import.loading");
+      await applyRemoteImport({ url });
+      if (modal) modal.hidden = true;
+    } catch (err) {
+      toast(err instanceof Error ? err.message : t("import.fail"));
+    } finally {
+      $("import-progress").textContent = "";
+    }
+  });
+  document.querySelector("#import-file")?.addEventListener("change", async (ev) => {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    const world = (document.querySelector("#import-world") as HTMLInputElement).files?.[0] ?? null;
+    if (!file) return;
+    try {
+      pushUndo();
+      $("import-progress").textContent = t("import.loading");
+      await applyRemoteImport({ file, worldFile: world });
+      if (modal) modal.hidden = true;
+    } catch (err) {
+      toast(err instanceof Error ? err.message : t("import.fail"));
+    } finally {
+      $("import-progress").textContent = "";
+      (ev.target as HTMLInputElement).value = "";
+    }
+  });
+  (window as unknown as { geocadImport?: unknown }).geocadImport = {
+    last: () => lastImport,
+    fromUrl: (url: string) => applyRemoteImport({ url }),
+  };
+}
+
 function refreshEngineBadge(): void {
   const badge = $("engine-badge");
   if (engine.kind === "rust-wasm") {
@@ -1561,8 +1707,10 @@ function bindLanguage(): void {
       setLang(lang);
       localizeLoadedProject();
       fillCrs();
+      if (project.crs) ensureCrsOption(project.crs, project.crs);
       refreshEngineBadge();
       renderAll();
+      if (lastImport) renderImportStatus(lastImport);
       if (!$("rattle-modal").hidden) updateRattleBadges();
     });
   });

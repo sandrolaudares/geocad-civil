@@ -22,6 +22,8 @@ O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para We
 - Volumes de corte e aterro.
 - Visão 3D do terreno, com órbita, zoom e exagero vertical.
 - Importação de GeoJSON, DXF, CSV e DWG. Exportação de GeoJSON, DXF, DWG, PDF da prancha e pacote para QGIS.
+- Importação de COG e GeoTIFF, de arquivo local ou de URL HTTPS com pedidos por intervalo. A georreferência e o SRC vêm das tags do arquivo; o arquivo de mundo (.tfw/.wld) é só reserva. MDT de elevação entra no terreno; imagem RGB entra como fundo georreferenciado na planta. Compressões usuais: Deflate, LZW e JPEG.
+- Importação de COPC (LAS 1.4 com VLR COPC e hierarquia), de arquivo local ou de URL HTTPS, lendo só os nós e níveis necessários. O SRC vem do WKT ou das GeoKeys. A classe 2, quando existe, alimenta o terreno.
 - A leitura e a gravação de DWG usam a biblioteca MIT `acad-ts`, no próprio navegador. O DXF de intercâmbio com AutoCAD e Civil 3D também sai em R2010/R2018.
 
 ### Fase 2 — Projeto viário
@@ -37,9 +39,13 @@ O núcleo de geometria e de terraplenagem é escrito em Rust e compilado para We
 - Roteamento Fill-Spill-Merge entre depressões e o exutório.
 - Condicionamento hidrológico: preenchimento de depressões, breach e queima de bueiros nos cruzamentos da rede de drenagem.
 - Empoçamento após a terraplenagem do platô.
-- Importação de LAS/LAZ (COPC quando o arquivo puder ser lido como LAZ) e de MDT ASCII ESRI.
+- Importação de LAS/LAZ, COPC com leitura por octree e LOD, COG/GeoTIFF de elevação e de MDT ASCII ESRI.
 
-Os algoritmos seguem a abordagem do projeto aberto lidar-rs, de Qiusheng Wu (<https://github.com/opengeos/lidar-rs>, crate `lidar` em <https://crates.io/crates/lidar>, documentação em <https://lidar-rs.opengeos.org>), e o artigo Wu, Lane, Prenger e Zhang, *Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation* (EarthArXiv, DOI 10.31223/X5PN9K). O código-fonte do lidar-rs é MIT; o binário publicado incorpora richdem sob GPL-3.0, então o GeoCAD Civil reimplementa os algoritmos no próprio motor MIT e credita o projeto e o artigo. A leitura LAS/LAZ usa os crates `las` (MIT) e `laz` (Apache-2.0). Os avisos de terceiros estão em [NOTICE](NOTICE).
+Os algoritmos seguem a abordagem do projeto aberto lidar-rs, de Qiusheng Wu (<https://github.com/opengeos/lidar-rs>, crate `lidar` em <https://crates.io/crates/lidar>, documentação em <https://lidar-rs.opengeos.org>), e o artigo Wu, Lane, Prenger e Zhang, *Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation* (EarthArXiv, DOI 10.31223/X5PN9K). O código-fonte do lidar-rs é MIT; o binário publicado incorpora richdem sob GPL-3.0, então o GeoCAD Civil reimplementa os algoritmos no próprio motor MIT e credita o projeto e o artigo. A leitura LAS/LAZ usa os crates `las` (MIT) e `laz` (Apache-2.0). COG/GeoTIFF usa `geotiff.js` (MIT), COPC usa `copc` (MIT) e `laz-perf` (Apache-2.0), e a reprojeção usa `proj4js` (MIT). Os avisos de terceiros estão em [NOTICE](NOTICE).
+
+Exemplos públicos com CORS e pedidos por intervalo, sem arquivo de mundo:
+- COG MDT KyFromAbove: `https://kyfromabove.s3.us-west-2.amazonaws.com/elevation/DEM/Phase2/N160E220_2023_DEM_Phase2_cog.tif`
+- COPC KyFromAbove: `https://kyfromabove.s3.us-west-2.amazonaws.com/elevation/PointCloud/Phase2/N160E220_LAS_Phase2.copc.laz`
 
 ### Fase 3 — Platôs, taludes e redes
 

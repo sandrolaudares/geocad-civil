@@ -29,7 +29,7 @@ const badge = await page.$eval("#engine-badge", (el) => el.textContent || "");
 if (!badge.includes("Rust/WASM")) errors.push(`engine badge: ${badge}`);
 
 const version = await page.$eval(".brand div span", (el) => el.textContent || "");
-if (!version.includes("1.5.0")) errors.push(`version ${version}`);
+if (!version.includes("1.6.0")) errors.push(`version ${version}`);
 
 await page.click('.welcome-card [data-sample="bacias"]');
 await page.waitForFunction(() => window.geocadHydro && window.geocadHydro.result(), { timeout: 30000 });
