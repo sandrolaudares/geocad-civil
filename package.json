@@ -1,7 +1,7 @@
 {
   "name": "geocad-civil",
   "private": true,
-  "version": "2.2.1",
+  "version": "2.3.0",
   "type": "module",
   "description": "GeoCAD Civil — CAD e Civil 3D no navegador, integrado ao QGIS.",
   "license": "MIT",
@@ -11,7 +11,7 @@
     "dev": "node scripts/copy-laz-wasm.mjs && vite",
     "build": "npm run wasm && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "test": "cargo test --manifest-path rust-engine/Cargo.toml && node scripts/test-i18n.mjs && tsx scripts/test-cog-copc.mjs && tsx scripts/test-topo.mjs"
+    "test": "cargo test --manifest-path rust-engine/Cargo.toml --locked && node scripts/test-i18n.mjs && tsx scripts/test-cog-copc.mjs && tsx scripts/test-topo.mjs && tsx scripts/test-bim.mjs"
   },
   "dependencies": {
     "@node-projects/acad-ts": "^3.11.0",

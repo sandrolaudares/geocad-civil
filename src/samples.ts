@@ -579,6 +579,14 @@ function canalZ(x: number, y: number, x0: number, y0: number): number {
   return 828 + 0.018 * away - 0.01 * Math.max(up, 0);
 }
 
+export function gemeoDigitalExemplo(): Project {
+  const project = canalDrenagemExemplo();
+  project.name = "Gêmeo digital — drenagem e edificação exemplo";
+  project.sheet.projectName = project.name;
+  project.sheet.notes = "Modelo IFC aberto, canal de drenagem e série temporal de sensores.";
+  return project;
+}
+
 export function canalDrenagemExemplo(): Project {
   const x0 = 612140;
   const y0 = 7798120;

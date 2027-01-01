@@ -15,6 +15,7 @@ mod edit;
 mod geom;
 mod grading;
 mod hydro;
+mod ifc;
 mod pipes;
 mod profile;
 mod road;
@@ -26,6 +27,7 @@ use contour::generate_contours;
 use edit::api_cad;
 use earthwork::cut_fill;
 use geom::{azimuth_deg, distance, memorial, Xy, Xyz};
+use ifc::{api_bim_georef, api_ifc_export, api_ifc_mesh, api_ifc_mesh_batch, api_ifc_open, api_ifc_sample, api_twin_threshold};
 use profile::{grade_at, sample_alignment};
 use grading::api_grading;
 use hydro::{api_hydro, read_cloud};
@@ -509,6 +511,76 @@ pub fn sgl_area(points_json: &str) -> String {
 #[wasm_bindgen]
 pub fn sad69_to_sirgas(lat: f64, lon: f64, h: f64) -> String {
     api_sad69_to_sirgas(lat, lon, h)
+}
+
+pub fn api_open_ifc(bytes: &[u8]) -> String {
+    api_ifc_open(bytes)
+}
+
+pub fn api_ifc_element_mesh(id: u32, lod: u32) -> String {
+    api_ifc_mesh(id, lod)
+}
+
+pub fn api_ifc_meshes(ids_json: &str, lod: u32) -> String {
+    api_ifc_mesh_batch(ids_json, lod)
+}
+
+pub fn api_georef_point(body: &str) -> String {
+    api_bim_georef(body)
+}
+
+pub fn api_export_ifc(body: &str) -> String {
+    api_ifc_export(body)
+}
+
+pub fn api_sensor_threshold(body: &str) -> String {
+    api_twin_threshold(body)
+}
+
+pub fn api_sample_ifc() -> String {
+    api_ifc_sample()
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn ifc_open(bytes: &[u8]) -> String {
+    api_ifc_open(bytes)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn ifc_mesh(id: u32, lod: u32) -> String {
+    api_ifc_mesh(id, lod)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn ifc_mesh_batch(ids_json: &str, lod: u32) -> String {
+    api_ifc_mesh_batch(ids_json, lod)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn bim_georef(body: &str) -> String {
+    api_bim_georef(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn ifc_export(body: &str) -> String {
+    api_ifc_export(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn twin_threshold(body: &str) -> String {
+    api_twin_threshold(body)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn ifc_sample() -> String {
+    api_ifc_sample()
 }
 
 #[cfg(test)]
