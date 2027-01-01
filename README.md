@@ -59,14 +59,14 @@ Exemplos públicos com CORS e pedidos por intervalo, sem arquivo de mundo:
 
 ### GeoCAD Topo — georreferenciamento de imóvel rural
 
-- Importação de pontos XYZ/CSV com colunas configuráveis e de cadernetas texto Leica GSI-8/16, Leica IDX/DBX em CSV, Topcon GTS-7/FC, South DAT/RAW, Trimble JobXML e DC texto, Nikon/Sokkia RAW.
+- Importação de pontos XYZ/CSV, Leica GSI, IDX/IDEX, DBX quando o job é SQLite, HeXML, Topcon, South, Trimble JobXML, DC 10.70 e .job. O DBX clássico XCF/X01 não tem especificação pública; o .job da Trimble também não, e a leitura segue o enquadramento aberto do OpenFieldView.
 - Poligonais aberta, fechada e enquadrada, com fechamento angular e linear, ajustes de Bowditch, das projeções e por mínimos quadrados, irradiação e nivelamento trigonométrico.
-- Leitura de RINEX 2.11/3.x, resumo de qualidade, linha de base float de conferência e importação de resultado IBGE-PPP.
+- Leitura de RINEX 2.11/3.x, linha de base estática com dupla diferença, tentativa de fixação inteira, teste de razão e importação IBGE-PPP. A conferência MGBH–MGJP de 7 dez 2026 ficou float, com erro de 0,53 m no vetor da linha de base frente às coordenadas oficiais SIRGAS.
 - Cadastro SIGEF: código do vértice, tipo M/P/V, método, sigmas, limites, confrontantes e dados do imóvel.
 - Área e perímetro no Sistema Geodésico Local, com comparação UTM e LTM.
 - Planilha ODS do SIGEF, validação, memorial, cartas de anuência, monografia, relatório e planta INCRA.
 - Divisão e unificação de glebas, conversões SAD 69, Córrego Alegre, SIRGAS 2000, UTM, LTM, RTM e SGL, inclusive grades NTv2 do IBGE.
-- Pacote QGIS e importação/exportação de shapefile, KML e CAR.
+- Pacote QGIS com GeoPackage e estilos em `layer_styles`, planta INCRA em PDF, DXF e DWG, e importação/exportação de shapefile, KML e CAR.
 
 A amostra Fazenda Fictícia Boa Vista é um imóvel fictício, só para demonstração.
 

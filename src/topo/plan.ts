@@ -1,6 +1,7 @@
 import { dms, geodeticToUtm, sglArea } from "./geodesy";
 import type { TopoState } from "./types";
 import { buildPdfPages, MM_TO_PT, pdfLine, pdfPolyline, pdfRect, pdfText, type PdfPage } from "../io/pdf";
+import { ACadVersion, CadDocument, DwgWriter, Line, LwPolyline, LwPolylineVertex, TextEntity, XY as CadXY, XYZ } from "@node-projects/acad-ts";
 
 export function incraPlanPdf(state: TopoState): Uint8Array {
   const verts = state.vertices;
@@ -64,6 +65,65 @@ export function incraPlanPdf(state: TopoState): Uint8Array {
   commands.push(pdfText(pt(256), pt(46), 6, `${state.property.municipio}/${state.property.uf}`));
   const page: PdfPage = { widthMm: pageW, heightMm: pageH, commands };
   return buildPdfPages([page]);
+}
+
+export function incraPlanDwg(state: TopoState): Uint8Array {
+  const verts = state.vertices;
+  if (verts.length < 3) throw new Error("planta exige vértices");
+  const doc = new CadDocument();
+  if (doc.header) doc.header.version = ACadVersion.AC1024;
+  const space = doc.modelSpace;
+  if (!space) throw new Error("DWG sem espaço do modelo");
+  const addText = (x: number, y: number, height: number, value: string) => {
+    const text = new TextEntity();
+    text.insertPoint = new XYZ(x, y, 0);
+    text.height = height;
+    text.value = value;
+    space.entities.add(text);
+  };
+  const addLine = (x1: number, y1: number, x2: number, y2: number) => {
+    space.entities.add(new Line(new XYZ(x1, y1, 0), new XYZ(x2, y2, 0)));
+  };
+  // Folha A3 em milímetros, mesmo arranjo da planta PDF.
+  addLine(8, 8, 412, 8);
+  addLine(412, 8, 412, 289);
+  addLine(412, 289, 8, 289);
+  addLine(8, 289, 8, 8);
+  addText(14, 278, 4, "PLANTA DE GEORREFERENCIAMENTO - MODELO INCRA");
+  if (state.fictitious) addText(14, 272, 3, "PROJETO FICTICIO - NAO E IMOVEL REAL");
+  addText(14, 266, 3, `${state.property.denominacao} - ${state.property.municipio}/${state.property.uf}`);
+  const utm = verts.map((v) => ({ v, u: geodeticToUtm(v.lat, v.lon) }));
+  const minX = Math.min(...utm.map((p) => p.u.x));
+  const maxX = Math.max(...utm.map((p) => p.u.x));
+  const minY = Math.min(...utm.map((p) => p.u.y));
+  const maxY = Math.max(...utm.map((p) => p.u.y));
+  const map = { x: 14, y: 28, w: 230, h: 228 };
+  addLine(map.x, map.y, map.x + map.w, map.y);
+  addLine(map.x + map.w, map.y, map.x + map.w, map.y + map.h);
+  addLine(map.x + map.w, map.y + map.h, map.x, map.y + map.h);
+  addLine(map.x, map.y + map.h, map.x, map.y);
+  const s = Math.min((map.w - 16) / Math.max(maxX - minX, 1), (map.h - 16) / Math.max(maxY - minY, 1));
+  const X = (x: number) => map.x + 8 + (x - minX) * s;
+  const Y = (y: number) => map.y + 8 + (y - minY) * s;
+  const ring = utm.map((p) => new LwPolylineVertex(new CadXY(X(p.u.x), Y(p.u.y))));
+  const poly = new LwPolyline(ring);
+  poly.isClosed = true;
+  space.entities.add(poly);
+  utm.forEach((p) => addText(X(p.u.x) + 1, Y(p.u.y) + 1, 1.6, p.v.code));
+  addText(map.x + map.w - 12, map.y + map.h - 8, 3.5, "N");
+  const sgl = sglArea(verts.map((v) => ({ lat: v.lat, lon: v.lon, h: v.h })));
+  addText(14, 20, 2.4, `Area SGL: ${sgl.areaHa.toFixed(4)} ha   Perimetro: ${sgl.perimeterM.toFixed(2)} m   SIRGAS 2000 / UTM`);
+  addText(14, 14, 2.4, `Responsavel: ${state.property.technicalName}   ART: ${state.property.art}   CREA: ${state.property.crea}`);
+  let ty = 258;
+  addText(252, ty, 3, "QUADRO DE COORDENADAS");
+  verts.forEach((v) => {
+    ty -= 5.2;
+    const u = geodeticToUtm(v.lat, v.lon);
+    addText(252, ty, 1.8, `${v.code}  ${u.x.toFixed(1)}  ${u.y.toFixed(1)}`);
+  });
+  addText(256, 52, 2.4, "Croqui de situacao");
+  addText(256, 46, 2.2, `${state.property.municipio}/${state.property.uf}`);
+  return DwgWriter.writeToBuffer(doc);
 }
 
 export function incraPlanDxf(state: TopoState): string {

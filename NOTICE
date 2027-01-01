@@ -48,6 +48,14 @@ Grades NTv2 do IBGE (SAD69_003.GSB, SAD96_003.GSB, CA61_003.GSB, CA7072_003.GSB)
   Uso: transformação das realizações clássicas SAD 69, SAD 69/96 e Córrego Alegre para SIRGAS 2000.
   Os arquivos são públicos e foram obtidos em geoftp.ibge.gov.br.
 
+sql.js
+  Licença: MIT
+  Uso: escrita de GeoPackage e leitura de jobs DBX em SQLite.
+
+OpenFieldView
+  Licença: Apache-2.0
+  Uso: o enquadramento público do arquivo .job do Trimble Access, que a Trimble não publica, orientou o leitor. Nenhum código do OpenFieldView foi copiado.
+
 JSZip
   Licença: MIT ou GPL-3.0, à escolha; este projeto usa a opção MIT.
   Uso: leitura e escrita de ODS, DOCX, ODT e pacotes ZIP.
