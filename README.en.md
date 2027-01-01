@@ -1,6 +1,6 @@
 # GeoCAD Civil
 
-GeoCAD Civil is an open-source web tool for CAD drawing and civil engineering, integrated with QGIS. It runs in the browser with no installation. The interface is available in Brazilian Portuguese (default) and English. Use the PT | EN switcher in the header. The choice is stored in the browser, and `?lang=en` opens the English interface.
+GeoCAD Civil is an open-source web tool for CAD drawing and civil engineering, integrated with QGIS. It runs in the browser with no installation. The interface is available in Brazilian Portuguese (default) and English. Use the PT | EN switcher in the header. The choice is stored in the browser, and `?lang=en` opens the English interface. On phones and tablets the map takes most of the screen: header actions collapse into a menu, workflow steps scroll horizontally, CAD tools sit on a bottom bar with large touch targets, and layers plus tab panels open as sheets. On the 2D canvas a tap places a point, pinch zooms, Pan mode drags with one finger, and Finish (or a long press) ends a polyline. In the 3D view one finger orbits and pinch zooms.
 
 Portuguese documentation: [README.md](README.md).
 

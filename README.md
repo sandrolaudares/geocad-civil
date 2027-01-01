@@ -1,6 +1,6 @@
 # GeoCAD Civil
 
-GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês.
+GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
 
 English documentation: [README.en.md](README.en.md).
 
