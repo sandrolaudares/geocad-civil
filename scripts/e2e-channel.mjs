@@ -34,16 +34,23 @@ const summary = await page.evaluate(() => {
   const result = window.geocadChannel.result();
   return {
     area: result.catchment.areaKm2,
+    length: result.catchment.lengthM,
+    drop: result.catchment.dropM,
+    slope: result.catchment.slope,
     tc: result.tc.minutes,
     q: result.peak.qPeak,
     method: result.peak.method,
     yn: result.channel.yn,
     sections: result.sections.length,
     ring: result.catchment.ring.length,
+    cells: (result.catchment.cells || []).length,
   };
 });
 
-if (!(summary.area > 0.12)) errors.push(`area ${summary.area}`);
+if (!(summary.area > 0.08 && summary.area < 0.22)) errors.push(`area ${summary.area}`);
+if (!(summary.length > 80)) errors.push(`length ${summary.length}`);
+if (!(summary.drop > 2)) errors.push(`drop ${summary.drop}`);
+if (!(summary.slope > 0.005)) errors.push(`slope ${summary.slope}`);
 if (!(summary.tc > 1)) errors.push(`tc ${summary.tc}`);
 if (!(summary.q > 0)) errors.push(`q ${summary.q}`);
 if (!(summary.yn > 0.05)) errors.push(`yn ${summary.yn}`);
@@ -55,6 +62,8 @@ if (!stats.includes("IDF") && !stats.includes("mm/h")) errors.push(`stats ${stat
 if (!stats.toLowerCase().includes("exemplo") && !stats.toLowerCase().includes("example")) {
   errors.push("IDF example warning missing");
 }
+if (!stats.includes("Racional") && !stats.includes("Rational")) errors.push(`method line missing: ${stats.slice(0, 220)}`);
+if (!stats.includes("OK") && !stats.includes("NOK")) errors.push("channel check missing");
 
 await page.evaluate(() => {
   document.querySelector("#welcome")?.setAttribute("hidden", "");

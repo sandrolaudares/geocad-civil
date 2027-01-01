@@ -393,7 +393,7 @@ export class Viewport {
   private drawChannel(channel: ChannelOverlay): void {
     const ctx = this.ctx;
     if (channel.cells?.length) {
-      ctx.fillStyle = "rgba(29, 78, 137, 0.34)";
+      ctx.fillStyle = "rgba(29, 78, 137, 0.30)";
       for (const cell of channel.cells) {
         const nw = this.worldToScreen({ x: cell.x, y: cell.y + cell.cell });
         const se = this.worldToScreen({ x: cell.x + cell.cell, y: cell.y });
@@ -414,8 +414,8 @@ export class Viewport {
       ctx.lineWidth = 2;
       ctx.stroke();
     } else if (channel.cells?.length) {
-      ctx.strokeStyle = "#1d4e89";
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "#0b3d6e";
+      ctx.lineWidth = 2.6;
       const set = new Set(channel.cells.map((c) => `${c.x.toFixed(3)},${c.y.toFixed(3)}`));
       for (const cell of channel.cells) {
         const edges: [XY, XY, string][] = [
