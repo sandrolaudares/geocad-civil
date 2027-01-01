@@ -85,11 +85,19 @@ const EN: Record<string, string> = {
   "canvas 2D indisponível": "2D canvas unavailable",
   "memorial indisponível": "report unavailable",
   "não é um número finito": "is not a finite number",
+  "arquivo de mundo inválido": "invalid world file",
+  "GeoTIFF sem georreferência embutida e sem arquivo de mundo": "GeoTIFF has no embedded georeference and no world file",
+  "o arquivo não contém o VLR COPC": "the file does not contain the COPC VLR",
+  "imagem RGB vazia": "empty RGB image",
+  "o GeoTIFF RGB entra como fundo na planta; use um MDT de elevação na hidrologia": "an RGB GeoTIFF is a plan underlay; use an elevation DEM for hydrology",
 };
 
 const PREFIX: [string, string][] = [
   ["JSON de hidrologia inválido:", "Invalid hydrology JSON:"],
   ["não foi possível ler LAS/LAZ:", "could not read LAS/LAZ:"],
+  ["não foi possível reprojetar de ", "could not reproject from "],
+  ["SRC do arquivo ", "file CRS "],
+  ["falha HTTP ", "HTTP failure "],
   ["ponto LAS inválido:", "invalid LAS point:"],
   ["JSON de pontos inválido:", "invalid point JSON:"],
   ["JSON inválido:", "invalid JSON:"],

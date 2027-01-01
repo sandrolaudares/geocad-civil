@@ -33,7 +33,7 @@
           <span class="mark" aria-hidden="true"></span>
           <div>
             <strong>GeoCAD Civil</strong>
-            <span data-i18n="brand.tag">CAD + Civil no navegador, integrado ao QGIS · v1.5.0</span>
+            <span data-i18n="brand.tag">CAD + Civil no navegador, integrado ao QGIS · v1.6.0</span>
           </div>
         </div>
         <div class="top-actions">
@@ -44,8 +44,9 @@
           <button type="button" data-sample="bacias" data-i18n="sample.bacias.short">Bacias Aninhadas</button>
           <label class="file-btn">
             <span data-i18n="action.import">Importar</span>
-            <input id="file-import" type="file" accept=".geojson,.json,.dxf,.dwg,.csv,.txt,.las,.laz,.asc" hidden />
+            <input id="file-import" type="file" accept=".geojson,.json,.dxf,.dwg,.csv,.txt,.las,.laz,.copc.laz,.asc,.tif,.tiff" hidden />
           </label>
+          <button type="button" id="btn-remote-import" data-i18n="action.remote">COG / COPC</button>
           <button type="button" id="btn-sheet" data-i18n="action.sheet">Prancha</button>
           <button type="button" id="btn-rattle" data-i18n="action.rattle">Núcleo Rattle</button>
           <button type="button" id="btn-credits" data-i18n="action.credits">Créditos</button>
@@ -159,6 +160,7 @@
             <div id="hydro-table" class="table-wrap"></div>
           </section>
           <p id="step-hint" class="step-hint">Desenhe com as ferramentas ou carregue um projeto de exemplo.</p>
+          <aside id="import-status" class="import-status" hidden></aside>
         </main>
 
         <aside class="side">
@@ -185,10 +187,10 @@
               <button type="button" id="btn-hydro-breach" data-i18n="hydro.breach">Romper depressões (breach)</button>
               <button type="button" id="btn-hydro-burn" data-i18n="hydro.burn">Queimar bueiros da drenagem</button>
               <button type="button" id="btn-hydro-grade" data-i18n="hydro.grade">Empoçamento após terraplenagem</button>
-              <label class="file-btn dark"><span data-i18n="hydro.import">Importar LAS, LAZ, COPC ou MDT ASCII</span>
-                <input id="hydro-import" type="file" accept=".las,.laz,.copc.laz,.asc,.txt,.dem" hidden />
+              <label class="file-btn dark"><span data-i18n="hydro.import">Importar LAS, LAZ, COPC, COG ou MDT ASCII</span>
+                <input id="hydro-import" type="file" accept=".las,.laz,.copc.laz,.asc,.txt,.dem,.tif,.tiff" hidden />
               </label>
-              <p class="hint" data-i18n="hydro.hint">LAS e LAZ entram no terreno. COPC é lido quando o arquivo puder ser aberto como LAZ. O MDT ASCII usa o formato ESRI.</p>
+              <p class="hint" data-i18n="hydro.hint">LAS e LAZ entram no terreno. COPC usa o octree e o SRC do arquivo. COG e GeoTIFF usam a georreferência embutida, sem arquivo de mundo.</p>
               <div id="hydro-stats" class="stats"></div>
             </div>
             <div id="hydro-dep-table" class="table-wrap"></div>
@@ -401,7 +403,7 @@
           <input id="cmd" autocomplete="off" spellcheck="false" data-i18n-placeholder="status.cmd" placeholder="Comando: L, TR, EX, O, F, H, DIM, I" />
         </form>
       </footer>
-      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v1.5.0</p>
+      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v1.6.0</p>
     </div>
 
     <div id="welcome" class="modal">
@@ -435,15 +437,39 @@
       </div>
     </div>
 
+    <div id="import-modal" class="modal" hidden>
+      <div class="card">
+        <header class="profile-head">
+          <h2 data-i18n="import.title">Importar COG / COPC</h2>
+          <button type="button" id="btn-import-close" data-i18n="credits.close">Fechar</button>
+        </header>
+        <p class="hint" data-i18n="import.lead">Leitura no navegador, com georreferência e SRC lidos do próprio arquivo. O arquivo de mundo é só um recurso de reserva.</p>
+        <div class="stack">
+          <label><span data-i18n="import.url">URL HTTPS</span>
+            <input id="import-url" type="url" data-i18n-placeholder="import.urlPlaceholder" placeholder="https://…/tile.tif ou .copc.laz" />
+          </label>
+          <button type="button" id="btn-import-url" data-i18n="import.loadUrl">Abrir URL</button>
+          <label class="file-btn dark"><span data-i18n="import.file">Arquivo local COG, GeoTIFF ou COPC</span>
+            <input id="import-file" type="file" accept=".tif,.tiff,.laz,.copc.laz,.copc" hidden />
+          </label>
+          <label class="file-btn dark"><span data-i18n="import.world">Arquivo de mundo opcional (.tfw / .wld)</span>
+            <input id="import-world" type="file" accept=".tfw,.tifw,.wld,.prj" hidden />
+          </label>
+          <p id="import-progress" class="hint"></p>
+          <p class="hint" data-i18n="import.samples">Exemplos públicos: KyFromAbove COG e COPC em kyfromabove.s3.us-west-2.amazonaws.com</p>
+        </div>
+      </div>
+    </div>
+
     <div id="credits-modal" class="modal" hidden>
       <div class="card rattle-card">
         <header>
           <h2 data-i18n="credits.title">Sobre e créditos</h2>
           <button type="button" id="btn-credits-close" data-i18n="credits.close">Fechar</button>
         </header>
-        <p data-i18n="credits.lead">GeoCAD Civil v1.5.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
+        <p data-i18n="credits.lead">GeoCAD Civil v1.6.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
         <p data-i18n="credits.hydro">O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
-        <p data-i18n="credits.license">O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate las (MIT) e o crate laz (Apache-2.0).</p>
+        <p data-i18n="credits.license">O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate las (MIT) e o crate laz (Apache-2.0). COG/GeoTIFF usa geotiff.js (MIT), COPC usa copc (MIT) e laz-perf (Apache-2.0), e a reprojeção usa proj4js (MIT).</p>
         <p><span data-i18n="credits.refs">Referências:</span> <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>
       </div>
     </div>

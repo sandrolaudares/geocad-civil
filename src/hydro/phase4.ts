@@ -2,6 +2,8 @@ import { fmt } from "../format";
 import type { Project, XY, XYZ } from "../types";
 import { parseAsciiDem, readPointCloud, runHydrology, type HydroResult } from "./engine";
 import { t } from "../i18n";
+import { isCopcName, readCopcFile } from "../io/copc";
+import { isGeoTiffName, readGeoTiffFile } from "../io/geotiff";
 
 export interface HydroOverlay {
   depressions: { id: number; level: number; ring: XY[] }[];
@@ -52,6 +54,12 @@ export function hydroOverlay(): HydroOverlay | null {
 export function clearHydroResult(): void {
   result = null;
   demGrid = null;
+}
+
+export function setHydroDemGrid(
+  grid: { width: number; height: number; origin_x: number; origin_y: number; cell: number; values: number[] } | null,
+): void {
+  demGrid = grid;
 }
 
 function culvertsFromProject(): { x1: number; y1: number; x2: number; y2: number; z1: number; z2: number }[] {
@@ -165,6 +173,42 @@ async function importCloud(file: File): Promise<void> {
   );
 }
 
+async function importGeoTiff(file: File): Promise<void> {
+  if (!host) return;
+  const raster = await readGeoTiffFile(file, { maxDim: 192 });
+  if (raster.kind !== "dem") throw new Error("o GeoTIFF RGB entra como fundo na planta; use um MDT de elevação na hidrologia");
+  demGrid = {
+    width: raster.width,
+    height: raster.height,
+    origin_x: raster.origin_x,
+    origin_y: raster.origin_y,
+    cell: raster.cell,
+    values: raster.values,
+  };
+  const pts: XYZ[] = [];
+  const step = Math.max(1, Math.ceil(Math.sqrt((demGrid.width * demGrid.height) / 12000)));
+  for (let r = 0; r < demGrid.height; r += step) {
+    for (let c = 0; c < demGrid.width; c += step) {
+      pts.push({
+        x: demGrid.origin_x + (c + 0.5) * demGrid.cell,
+        y: demGrid.origin_y + (r + 0.5) * demGrid.cell,
+        z: demGrid.values[r * demGrid.width + c],
+      });
+    }
+  }
+  host.applyTerrain(pts, `${file.name}: MDT ${demGrid.width}×${demGrid.height}`);
+}
+
+async function importCopc(file: File): Promise<void> {
+  if (!host) return;
+  const cloud = await readCopcFile(file, { pointBudget: 12000, maxDepth: 6 });
+  demGrid = null;
+  host.applyTerrain(
+    cloud.points.map((p) => ({ x: p.x, y: p.y, z: p.z })),
+    `${file.name}: COPC ${cloud.kept}/${cloud.filePoints}, LOD ${cloud.loadedDepth}`,
+  );
+}
+
 async function importAscii(file: File): Promise<void> {
   if (!host) return;
   demGrid = parseAsciiDem(await file.text());
@@ -207,6 +251,8 @@ export function bindHydro(next: HydroHost): void {
       host?.pushUndo();
       const name = file.name.toLowerCase();
       if (name.endsWith(".asc") || name.endsWith(".txt") || name.endsWith(".dem")) await importAscii(file);
+      else if (isGeoTiffName(name)) await importGeoTiff(file);
+      else if (isCopcName(name)) await importCopc(file);
       else await importCloud(file);
       await computeHydro("simulate", true);
       host?.toast(t("hydro.imported", { name: file.name }));
@@ -219,8 +265,16 @@ export function bindHydro(next: HydroHost): void {
 
 export async function importHydroFile(file: File): Promise<boolean> {
   const name = file.name.toLowerCase();
-  if (name.endsWith(".las") || name.endsWith(".laz") || name.endsWith(".copc.laz")) {
+  if (isCopcName(name)) {
+    await importCopc(file);
+    return true;
+  }
+  if (name.endsWith(".las") || name.endsWith(".laz")) {
     await importCloud(file);
+    return true;
+  }
+  if (isGeoTiffName(name)) {
+    await importGeoTiff(file);
     return true;
   }
   if (name.endsWith(".asc")) {

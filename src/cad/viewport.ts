@@ -40,6 +40,7 @@ export interface ViewportState {
   road?: RoadOverlay | null;
   site?: SiteOverlay | null;
   hydro?: HydroOverlay | null;
+  underlay?: { image: CanvasImageSource; bbox: [number, number, number, number] } | null;
 }
 
 export class Viewport {
@@ -241,6 +242,7 @@ export class Viewport {
     ctx.fillStyle = "#e7efe8";
     ctx.fillRect(0, 0, this.width, this.height);
     if (state.grid) this.drawGrid();
+    if (state.underlay) this.drawUnderlay(state.underlay);
     if (state.showHeat && state.earthwork) this.drawHeat(state.earthwork);
     if (state.showTin && state.tin) this.drawTin(state.tin);
     if (state.showContours) this.drawContours(state.contours);
@@ -255,6 +257,16 @@ export class Viewport {
     if (state.measure) this.drawMeasure(state.measure);
     if (state.snap) this.drawSnap(state.snap);
     this.drawChrome();
+  }
+
+  private drawUnderlay(underlay: { image: CanvasImageSource; bbox: [number, number, number, number] }): void {
+    const [minX, minY, maxX, maxY] = underlay.bbox;
+    const nw = this.worldToScreen({ x: minX, y: maxY });
+    const se = this.worldToScreen({ x: maxX, y: minY });
+    this.ctx.save();
+    this.ctx.globalAlpha = 0.92;
+    this.ctx.drawImage(underlay.image, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+    this.ctx.restore();
   }
 
   private drawSite(site: SiteOverlay): void {

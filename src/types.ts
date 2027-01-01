@@ -346,7 +346,13 @@ export const CRS_OPTIONS: { id: string; label: string }[] = [
   { id: "EPSG:31984", label: "SIRGAS 2000 / UTM 24S" },
   { id: "EPSG:31981", label: "SIRGAS 2000 / UTM 21S" },
   { id: "EPSG:31985", label: "SIRGAS 2000 / UTM 25S" },
+  { id: "EPSG:31980", label: "SIRGAS 2000 / UTM 20S" },
+  { id: "EPSG:31979", label: "SIRGAS 2000 / UTM 19S" },
+  { id: "EPSG:31978", label: "SIRGAS 2000 / UTM 18S" },
   { id: "EPSG:4326", label: "WGS 84 (graus)" },
+  { id: "EPSG:3857", label: "WGS 84 / Pseudo-Mercator" },
+  { id: "EPSG:4269", label: "NAD83" },
+  { id: "EPSG:3089", label: "NAD83 / Kentucky Single Zone (ftUS)" },
 ];
 
 export function defaultLayers(): Layer[] {

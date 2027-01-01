@@ -81,6 +81,7 @@ export class TerrainView {
       fsmPaths?: { points: { x: number; y: number }[] }[];
       depressions: { ring: { x: number; y: number }[] }[];
     } | null,
+    cloud?: { x: number; y: number; z: number }[] | null,
   ): void {
     this.exaggeration = exaggeration;
     while (this.root.children.length) {
@@ -210,6 +211,21 @@ export class TerrainView {
         bg.setAttribute("position", new THREE.Float32BufferAttribute(benchPos, 3));
         this.root.add(new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: 0x6b3f16 })));
       }
+    }
+
+    if (cloud?.length) {
+      const cpos: number[] = [];
+      const ccol: number[] = [];
+      const cloudColor = new THREE.Color();
+      for (const p of cloud) {
+        cpos.push(p.x - cx, (p.z - cz) * exaggeration + 0.2, -(p.y - cy));
+        cloudColor.set(hypsometric((p.z - tin.minZ) / span));
+        ccol.push(cloudColor.r, cloudColor.g, cloudColor.b);
+      }
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute("position", new THREE.Float32BufferAttribute(cpos, 3));
+      pg.setAttribute("color", new THREE.Float32BufferAttribute(ccol, 3));
+      this.root.add(new THREE.Points(pg, new THREE.PointsMaterial({ size: 1.8, vertexColors: true, sizeAttenuation: true })));
     }
 
     if (hydro) {
