@@ -1808,7 +1808,7 @@ fn write_ifc4(input: &ExportIn) -> Result<String, String> {
     let site_place = next();
     lines.push(format!("#{org}=IFCORGANIZATION($,'GeoCAD Civil',$,$,$);"));
     lines.push(format!(
-        "#{app}=IFCAPPLICATION(#{org},'2.3.0','GeoCAD Civil','GeoCAD');"
+        "#{app}=IFCAPPLICATION(#{org},'2.3.1','GeoCAD Civil','GeoCAD');"
     ));
     lines.push(format!("#{person}=IFCPERSON($,'PUC Minas',$,$,$,$,$,$);"));
     lines.push(format!("#{po}=IFCPERSONANDORGANIZATION(#{person},#{org},$);"));
@@ -1988,7 +1988,7 @@ fn write_ifc4(input: &ExportIn) -> Result<String, String> {
     let mut out = String::new();
     out.push_str("ISO-10303-21;\nHEADER;\n");
     out.push_str("FILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');\n");
-    out.push_str("FILE_NAME('geocad-civil.ifc','2026-01-01T00:00:00',('GeoCAD Civil'),('Grupo CNPq de Geocolaboracao/Geovisualizacao — PUC Minas'),'GeoCAD Civil 2.3.0','GeoCAD Civil','');\n");
+    out.push_str("FILE_NAME('geocad-civil.ifc','2026-01-01T00:00:00',('GeoCAD Civil'),('Grupo CNPq de Geocolaboracao/Geovisualizacao — PUC Minas'),'GeoCAD Civil 2.3.1','GeoCAD Civil','');\n");
     out.push_str("FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n");
     for line in lines {
         out.push_str(&line);
@@ -2067,7 +2067,7 @@ pub fn sample_building_ifc() -> String {
     let owner = n();
     lines.push(format!("#{owner_org}=IFCORGANIZATION($,'GeoCAD Civil',$,$,$);"));
     lines.push(format!(
-        "#{owner_app}=IFCAPPLICATION(#{owner_org},'2.3.0','GeoCAD Civil','GeoCAD');"
+        "#{owner_app}=IFCAPPLICATION(#{owner_org},'2.3.1','GeoCAD Civil','GeoCAD');"
     ));
     lines.push(format!("#{owner_person}=IFCPERSON($,'Laudares',$,$,$,$,$,$);"));
     lines.push(format!(

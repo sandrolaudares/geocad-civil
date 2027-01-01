@@ -1,5 +1,5 @@
 import { downloadBlob, downloadText, fmt } from "../format";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 import type { ChannelResult } from "../channel/engine";
 import type { PipeResult } from "../site/engine";
 import type { ContourLine, Project, TinResult } from "../types";
@@ -14,6 +14,7 @@ import {
   type CivilExportHost,
 } from "./export";
 import { loadBimWasm, meshBatch, openIfc, sampleIfcText, twinThreshold, type IfcCatalog, type IfcMesh, type IfcTreeNode } from "./engine";
+import { displayIfcName, displaySensorName } from "./names";
 import { sampleTwinSensors } from "./sample";
 import { parseSensorTable, timelineLength, valueAt, type TwinSensor } from "./twin";
 import { BimView } from "./view";
@@ -311,7 +312,7 @@ function renderTree(): void {
   }
   const match = (node: IfcTreeNode): boolean => {
     const el = catalog!.elements.find((e) => e.id === node.id);
-    const text = `${node.name} ${node.class}`.toLowerCase();
+    const text = `${displayIfcName(node.name)} ${node.class}`.toLowerCase();
     const okSearch = !search || text.includes(search);
     const okClass = !filterClass || node.class === filterClass;
     const self = okSearch && okClass;
@@ -323,7 +324,7 @@ function renderTree(): void {
     const hiddenCls = hidden.has(node.id) ? " muted" : "";
     const active = selectedId === node.id ? " active" : "";
     const kids = node.children.map((c) => draw(c, depth + 1)).join("");
-    return `<div class="bim-node${active}${hiddenCls}" data-ifc="${node.id}" style="padding-left:${depth * 10}px"><b>${node.class.replace("IFC", "")}</b> ${node.name || el?.name || node.id}</div>${kids}`;
+    return `<div class="bim-node${active}${hiddenCls}" data-ifc="${node.id}" style="padding-left:${depth * 10}px"><b>${node.class.replace("IFC", "")}</b> ${displayIfcName(node.name || el?.name || "") || node.id}</div>${kids}`;
   };
   const html = draw(catalog.tree, 0);
   for (const host of hosts) {
@@ -353,7 +354,7 @@ function renderInspector(): void {
         `<h3>${p.name}</h3><table>${p.properties.map((x) => `<tr><td>${x.name}</td><td>${x.value}</td></tr>`).join("")}</table>`,
     )
     .join("");
-  const html = `<div class="stats"><strong>${item.name || item.class}</strong><br />${item.class}<br />GUID ${item.guid}<br />${t("bim.storey")}: ${item.storey || "—"}<br />${t("bim.triangles")}: ${item.triangles}</div>${psets || `<p class="hint">${t("bim.noPset")}</p>`}`;
+  const html = `<div class="stats"><strong>${displayIfcName(item.name) || item.class}</strong><br />${item.class}<br />GUID ${item.guid}<br />${t("bim.storey")}: ${displayIfcName(item.storey) || "—"}<br />${t("bim.triangles")}: ${item.triangles}</div>${psets || `<p class="hint">${t("bim.noPset")}</p>`}`;
   for (const el of hosts) el.innerHTML = html;
 }
 
@@ -368,7 +369,10 @@ function renderTwin(): void {
     slider.value = String(Math.min(timeIndex, Math.max(0, n - 1)));
   }
   const stamp = sensors[0]?.series[timeIndex]?.t ?? "—";
-  if (label) label.textContent = stamp;
+  if (label) {
+    const date = stamp === "—" ? null : new Date(stamp);
+    label.textContent = date && !Number.isNaN(date.getTime()) ? date.toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" }) : stamp;
+  }
   let worst: "ok" | "warn" | "alert" = "ok";
   const levels: Array<"ok" | "warn" | "alert"> = [];
   const cards = sensors.map((s) => {
@@ -382,7 +386,7 @@ function renderTwin(): void {
     }
     levels.push(level);
     const spark = sparkline(s);
-    return `<article class="twin-card ${level}"><strong>${s.name}</strong><div class="twin-value">${v == null ? "—" : fmt(v, 2)} <small>${s.unit}</small></div>${spark}<p>${linkAnalysis(s, v)}</p></article>`;
+    return `<article class="twin-card ${level}"><strong>${displaySensorName(s.id, s.name)}</strong><div class="twin-value">${v == null ? "—" : fmt(v, 2)} <small>${s.unit}</small></div>${spark}<p>${linkAnalysis(s, v)}</p></article>`;
   });
   if (dash) dash.innerHTML = cards.join("") || `<p class="hint">${t("bim.noSensor")}</p>`;
   if (levels.includes("alert")) worst = "alert";
@@ -523,6 +527,13 @@ export function exposeBim(): void {
     selected: () => selectedId,
     threshold: (body: { value: number; warn?: number; alert?: number }) => twinThreshold(body),
   };
+}
+
+export function relocalizeBim(): void {
+  if (sensors.some((s) => s.source === "sample")) {
+    for (const sensor of sensors) sensor.name = displaySensorName(sensor.id, sensor.name);
+  }
+  if (catalog) renderAllBim();
 }
 
 export function clearBim(): void {

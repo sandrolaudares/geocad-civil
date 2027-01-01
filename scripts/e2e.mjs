@@ -30,7 +30,8 @@ for (const base of bases) {
   });
 
   await page.setViewport({ width: 1440, height: 900 });
-  await page.goto(base, { waitUntil: "networkidle0", timeout: 60000 });
+  const url = base.includes("?") ? `${base}&lang=pt` : `${base}?lang=pt`;
+  await page.goto(url, { waitUntil: "networkidle0", timeout: 60000 });
   await page.waitForFunction(() => {
     const badge = document.querySelector("#engine-badge");
     return badge && !badge.textContent.includes("Motor…");

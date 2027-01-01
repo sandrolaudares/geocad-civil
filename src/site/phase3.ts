@@ -1,7 +1,7 @@
 import { downloadText, fmt } from "../format";
 import type { PipeLink, PipeStructure, Project, XY, XYZ } from "../types";
 import { gradePad, pipeNetwork, type GradeResult, type PipeResult } from "./engine";
-import { t } from "../i18n";
+import { getLang, t } from "../i18n";
 
 export interface SiteOverlay {
   pad: XY[];
@@ -81,16 +81,17 @@ export function siteNotesLines(): string[] {
 }
 
 function quantitiesCsv(): string {
-  const rows = ["grupo,comprimento_m"];
+  const en = getLang() === "en";
+  const rows = [en ? "group,length_m" : "grupo,comprimento_m"];
   for (const g of network?.quantities.lengths ?? []) rows.push(`${g.group},${g.length}`);
-  rows.push(`escavacao_m3,${network?.quantities.excavation ?? 0}`);
-  rows.push(`berco_m3,${network?.quantities.bedding ?? 0}`);
-  rows.push(`reaterro_m3,${network?.quantities.backfill ?? 0}`);
+  rows.push(`${en ? "excavation_m3" : "escavacao_m3"},${network?.quantities.excavation ?? 0}`);
+  rows.push(`${en ? "bedding_m3" : "berco_m3"},${network?.quantities.bedding ?? 0}`);
+  rows.push(`${en ? "backfill_m3" : "reaterro_m3"},${network?.quantities.backfill ?? 0}`);
   const depth = network?.quantities.depthClasses;
-  rows.push(`estruturas_ate_1_5m,${depth?.ate1_5 ?? 0}`);
-  rows.push(`estruturas_1_5_a_3m,${depth?.de1_5a3 ?? 0}`);
-  rows.push(`estruturas_3_a_5m,${depth?.de3a5 ?? 0}`);
-  rows.push(`estruturas_acima_5m,${depth?.acima5 ?? 0}`);
+  rows.push(`${en ? "structures_up_to_1_5m" : "estruturas_ate_1_5m"},${depth?.ate1_5 ?? 0}`);
+  rows.push(`${en ? "structures_1_5_to_3m" : "estruturas_1_5_a_3m"},${depth?.de1_5a3 ?? 0}`);
+  rows.push(`${en ? "structures_3_to_5m" : "estruturas_3_a_5m"},${depth?.de3a5 ?? 0}`);
+  rows.push(`${en ? "structures_above_5m" : "estruturas_acima_5m"},${depth?.acima5 ?? 0}`);
   return rows.join("\n");
 }
 

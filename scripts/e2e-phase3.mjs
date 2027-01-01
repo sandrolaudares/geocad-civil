@@ -19,7 +19,7 @@ page.on("console", (msg) => {
 });
 
 await page.setViewport({ width: 1500, height: 960 });
-await page.goto(base, { waitUntil: "networkidle0", timeout: 60000 });
+await page.goto(base.includes("?") ? `${base}&lang=pt` : `${base}?lang=pt`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.waitForFunction(() => {
   const badge = document.querySelector("#engine-badge");
   return badge && !badge.textContent.includes("Motor…");

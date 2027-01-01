@@ -19,10 +19,10 @@ page.on("console", (msg) => {
 });
 
 await page.setViewport({ width: 1600, height: 1000 });
-await page.goto(base, { waitUntil: "networkidle0", timeout: 60000 });
+await page.goto(`${base}${base.includes("?") ? "&" : "?"}lang=en`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.waitForFunction(() => (document.querySelector("#engine-badge")?.textContent || "").includes("WASM"), { timeout: 30000 });
 const version = await page.$eval(".brand div span", (el) => el.textContent || "");
-if (!version.includes("2.3.0")) errors.push(`version ${version}`);
+if (!version.includes("2.3.1")) errors.push(`version ${version}`);
 
 await page.click('.welcome-card [data-sample="gemeo"]');
 await page.waitForFunction(() => window.geocadBim && window.geocadBim.catalog() && window.geocadBim.catalog().elementCount > 10, { timeout: 60000 });
@@ -50,13 +50,14 @@ if (!(summary.elements >= 18)) errors.push(`elements ${summary.elements}`);
 if (!summary.georef) errors.push("missing MapConversion");
 if (!(summary.eastings > 600000)) errors.push(`eastings ${summary.eastings}`);
 if (summary.sensors < 4) errors.push(`sensors ${summary.sensors}`);
-if (!summary.tree.includes("Pavimento") && !summary.tree.includes("Terreo") && !summary.tree.includes("BUILDING")) {
-  errors.push(`tree ${summary.tree.slice(0, 180)}`);
+if (!summary.tree.includes("Ground floor") || !summary.tree.includes("South wall")) {
+  errors.push(`tree ${summary.tree.slice(0, 220)}`);
 }
-if (!summary.dash.includes("Nível") && !summary.dash.includes("Nivel") && !summary.dash.includes("nível")) {
-  errors.push(`dash ${summary.dash.slice(0, 180)}`);
+if (/Laje|Parede|Terreo|Nível|Vazão|Chuva|Recalque/.test(`${summary.tree} ${summary.dash} ${summary.inspector} ${summary.alert}`)) {
+  errors.push("Portuguese leftover in English BIM sample");
 }
-if (!summary.alert) errors.push("alert banner missing at end of timeline");
+if (!summary.dash.includes("Channel water level")) errors.push(`dash ${summary.dash.slice(0, 180)}`);
+if (!summary.alert.includes("Alert")) errors.push("alert banner missing at end of timeline");
 
 await page.evaluate(() => {
   document.querySelector("#welcome")?.setAttribute("hidden", "");
@@ -65,16 +66,16 @@ await page.evaluate(() => {
   document.querySelector("#bim-tree-main [data-ifc]")?.scrollIntoView({ block: "nearest" });
 });
 await page.evaluate(() => {
-  const row = [...document.querySelectorAll("#bim-tree-main [data-ifc]")].find((el) => (el.textContent || "").includes("Laje terreo"));
+  const row = [...document.querySelectorAll("#bim-tree-main [data-ifc]")].find((el) => (el.textContent || "").includes("Ground-floor slab"));
   row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 });
 await new Promise((r) => setTimeout(r, 900));
-await page.screenshot({ path: `${outDir}/bim-desktop.png` });
+await page.screenshot({ path: `${outDir}/bim-en-desktop.png` });
 
 await page.setViewport({ width: 390, height: 844 });
 await page.evaluate(() => window.dispatchEvent(new Event("resize")));
 await new Promise((r) => setTimeout(r, 400));
-await page.screenshot({ path: `${outDir}/bim-mobile.png` });
+await page.screenshot({ path: `${outDir}/bim-en-mobile.png` });
 
 await page.setViewport({ width: 1600, height: 1000 });
 await page.goto(`${base}?lang=en`, { waitUntil: "networkidle0", timeout: 60000 });
