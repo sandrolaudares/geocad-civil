@@ -1,6 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export function bim_georef(body: string): string;
+
 export function cad_edit(body: string): string;
 
 export function contours(points_json: string, interval: number): string;
@@ -14,6 +16,16 @@ export function engine_health(): string;
 export function grade_pad(body: string): string;
 
 export function hydrology(body: string): string;
+
+export function ifc_export(body: string): string;
+
+export function ifc_mesh(id: number, lod: number): string;
+
+export function ifc_mesh_batch(ids_json: string, lod: number): string;
+
+export function ifc_open(bytes: Uint8Array | number[]): string;
+
+export function ifc_sample(): string;
 
 export function measure(ax: number, ay: number, bx: number, by: number): string;
 
@@ -39,10 +51,13 @@ export function sgl_area(points_json: string): string;
 
 export function triangulate(points_json: string): string;
 
+export function twin_threshold(body: string): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly bim_georef: (a: number, b: number) => [number, number];
     readonly cad_edit: (a: number, b: number) => [number, number];
     readonly contours: (a: number, b: number, c: number) => [number, number];
     readonly design_grade: (a: number, b: number, c: number) => [number, number];
@@ -50,6 +65,11 @@ export interface InitOutput {
     readonly engine_health: () => [number, number];
     readonly grade_pad: (a: number, b: number) => [number, number];
     readonly hydrology: (a: number, b: number) => [number, number];
+    readonly ifc_export: (a: number, b: number) => [number, number];
+    readonly ifc_mesh: (a: number, b: number) => [number, number];
+    readonly ifc_mesh_batch: (a: number, b: number, c: number) => [number, number];
+    readonly ifc_open: (a: number, b: number) => [number, number];
+    readonly ifc_sample: () => [number, number];
     readonly measure: (a: number, b: number, c: number, d: number) => [number, number];
     readonly memorial_polygon: (a: number, b: number) => [number, number];
     readonly open_channel: (a: number, b: number) => [number, number];
@@ -62,6 +82,7 @@ export interface InitOutput {
     readonly sad69_to_sirgas: (a: number, b: number, c: number) => [number, number];
     readonly sgl_area: (a: number, b: number) => [number, number];
     readonly triangulate: (a: number, b: number) => [number, number];
+    readonly twin_threshold: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

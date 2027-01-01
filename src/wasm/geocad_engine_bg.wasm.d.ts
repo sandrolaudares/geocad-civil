@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const bim_georef: (a: number, b: number) => [number, number];
 export const cad_edit: (a: number, b: number) => [number, number];
 export const contours: (a: number, b: number, c: number) => [number, number];
 export const design_grade: (a: number, b: number, c: number) => [number, number];
@@ -8,6 +9,11 @@ export const earthwork: (a: number, b: number) => [number, number];
 export const engine_health: () => [number, number];
 export const grade_pad: (a: number, b: number) => [number, number];
 export const hydrology: (a: number, b: number) => [number, number];
+export const ifc_export: (a: number, b: number) => [number, number];
+export const ifc_mesh: (a: number, b: number) => [number, number];
+export const ifc_mesh_batch: (a: number, b: number, c: number) => [number, number];
+export const ifc_open: (a: number, b: number) => [number, number];
+export const ifc_sample: () => [number, number];
 export const measure: (a: number, b: number, c: number, d: number) => [number, number];
 export const memorial_polygon: (a: number, b: number) => [number, number];
 export const open_channel: (a: number, b: number) => [number, number];
@@ -20,6 +26,7 @@ export const road_design: (a: number, b: number) => [number, number];
 export const sad69_to_sirgas: (a: number, b: number, c: number) => [number, number];
 export const sgl_area: (a: number, b: number) => [number, number];
 export const triangulate: (a: number, b: number) => [number, number];
+export const twin_threshold: (a: number, b: number) => [number, number];
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

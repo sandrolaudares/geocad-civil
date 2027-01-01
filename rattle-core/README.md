@@ -13,6 +13,7 @@ desenho, no perfil ou no volume de terraplenagem.
 | `corridor.rattle` | Raio mínimo para a velocidade, clotoides sem sobreposição `θs,in + θs,out < Δ`, `K = Lv / \|A\|` válido, abaulamento e fechamento do offset |
 | `grading_pipes.rattle` | Taludes positivos, banqueta com altura e largura positivas, daylight fechado, recobrimento `>= 0,90 m`, velocidade de Manning, tensão trativa e rede acíclica |
 | `channel.rattle` | Área e talvegue positivos, tc e vazão positivos, velocidade do canal na faixa do revestimento, Froude em `(0, 3)`, borda livre e volumes de corte/aterro `>= 0` |
+| `bim.rattle` | Coordenadas finitas, escala de MapConversion positiva, unidade de comprimento positiva, cadeia de colocação limitada, triângulo válido, GlobalId com 22 caracteres, schema IFC4 na exportação e limiares de sensor ordenados |
 
 ## Por que Rattle
 

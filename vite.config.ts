@@ -9,6 +9,9 @@ export default defineConfig({
     target: "es2022",
     assetsInlineLimit: 0,
   },
+  worker: {
+    format: "es",
+  },
   server: {
     host: true,
     port: 5173,

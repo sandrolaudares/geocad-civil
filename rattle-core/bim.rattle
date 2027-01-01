@@ -1,0 +1,88 @@
+//! GeoCAD Civil — contratos de BIM, georreferenciamento IFC e gêmeo digital.
+//!
+//! Os predicados abaixo são os mesmos checados pelo motor Rust/WASM
+//! antes de um modelo IFC, uma malha ou um alerta chegar à interface.
+
+#![allow(dead_code)]
+
+/// Toda coordenada de colocação, malha ou georreferência é finita.
+#[total]
+pub fn bim_coord_finite(x: f64, y: f64, z: f64) -> bool
+    requires { x == x && y == y && z == z }
+    ensures { result == (x == x && y == y && z == z) }
+{
+    x.is_finite() && y.is_finite() && z.is_finite()
+}
+
+/// A escala de IfcMapConversion e da colocação manual é positiva e finita.
+#[total]
+pub fn map_scale_ok(scale: f64) -> bool
+    requires { scale == scale }
+    ensures { result == (scale > 0.0 && scale == scale) }
+{
+    scale.is_finite() && scale > 0.0
+}
+
+/// O eixo X de IfcMapConversion, quando informado, não é o vetor nulo.
+#[total]
+pub fn map_axis_ok(abscissa: f64, ordinate: f64) -> bool
+    requires { abscissa == abscissa && ordinate == ordinate }
+{
+    abscissa.is_finite() && ordinate.is_finite() && (abscissa * abscissa + ordinate * ordinate) > 1.0e-16
+}
+
+/// Fator de unidade de comprimento para metro é positivo.
+#[total]
+pub fn length_unit_ok(to_metre: f64) -> bool
+    requires { to_metre == to_metre }
+{
+    to_metre.is_finite() && to_metre > 0.0
+}
+
+/// Cadeia de IfcLocalPlacement: profundidade finita e matrizes sem NaN.
+#[total]
+pub fn placement_chain_ok(depth: usize, finite: bool) -> bool {
+    depth <= 64 && finite
+}
+
+/// Triângulo de malha: índices no intervalo e área positiva.
+#[total]
+pub fn mesh_triangle_ok(a: usize, b: usize, c: usize, len: usize, area: f64) -> bool
+    requires { area == area }
+{
+    a < len && b < len && c < len && a != b && b != c && c != a && area.is_finite() && area > 0.0
+}
+
+/// GlobalId IFC tem 22 caracteres no alfabeto base64 do IFC.
+#[total]
+pub fn global_id_ok(len: usize) -> bool {
+    len == 22
+}
+
+/// Exportação IFC4 declara FILE_SCHEMA e unidades SI de comprimento.
+#[total]
+pub fn ifc_export_schema_ok(schema_ifc4: bool, has_project: bool, has_site: bool) -> bool {
+    schema_ifc4 && has_project && has_site
+}
+
+/// Limiares do gêmeo: aviso e alerta ordenados quando ambos existem.
+#[total]
+pub fn threshold_order_ok(warn: f64, alert: f64, rising: bool) -> bool
+    requires { warn == warn && alert == alert }
+{
+    if !warn.is_finite() || !alert.is_finite() {
+        false
+    } else if rising {
+        warn <= alert
+    } else {
+        warn >= alert
+    }
+}
+
+/// Valor de sensor finito antes de colorir ou disparar alerta.
+#[total]
+pub fn sensor_value_ok(value: f64) -> bool
+    requires { value == value }
+{
+    value.is_finite()
+}

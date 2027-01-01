@@ -2,7 +2,7 @@
 
 Autor e coordenação: Sandro Laudares. Contato: [Laudares@pucminas.br](mailto:Laudares@pucminas.br). Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. Código: [https://github.com/sandrolaudares/geocad-civil](https://github.com/sandrolaudares/geocad-civil).
 
-GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. A versão 2.2.1 corrige o talvegue, a declividade e o desnível da bacia e o desenho da seção do canal. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
+GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. A versão 2.3.0 acrescenta o módulo BIM e gêmeo digital. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
 
 English documentation: [README.en.md](README.en.md).
 
@@ -80,7 +80,19 @@ Exemplos públicos com CORS e pedidos por intervalo, sem arquivo de mundo:
 
 A amostra Fazenda Fictícia Boa Vista é um imóvel fictício, só para demonstração.
 
-Seis projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem, Bacias Aninhadas — Depressões e Fill-Spill e Canal de drenagem — bacia exemplo.
+### BIM e gêmeo digital
+
+- Aba **BIM / Gêmeo digital**: importação IFC2x3 e IFC4 (STEP `.ifc`) no motor Rust/WASM, com árvore espacial Sítio > Edificação > Pavimento > Elementos, propriedades e Psets.
+- Georreferência por `IfcMapConversion` e `IfcProjectedCRS`. Sem mapa, o usuário posiciona, rotaciona e escala o modelo com ponto de referência e SRC SIRGAS 2000 / UTM.
+- Cena 3D com o modelo BIM, TIN/MDT, nuvem COPC, corredor, redes e canal. Seleção, inspetor, filtro por classe, isolar, ocultar, plano de corte e medição.
+- Exportação civil para IFC4 (`IfcAlignment`, `IfcRoad`, `IfcPipeSegment`, `IfcGeographicElement` ou `IfcBuildingElementProxy`), glTF/3D Tiles, GeoJSON e CSV.
+- Gêmeo digital: sensores de nível, vazão, chuva e recalque por CSV/JSON ou URL HTTP, limiares, alerta, linha do tempo e painel por ativo. O nível do canal é comparado à borda livre; a vazão, à capacidade de Manning.
+- Interoperabilidade QGIS: GeoPackage e GeoJSON com propriedades, para abrir junto do pacote QGIS já existente.
+- O leitor IFC, a tessellação, a conversão de unidades e os limiares ficam no `rust-engine/`, com contratos em `rattle-core/bim.rattle`. Arquivos grandes são lidos em lote, com LOD e, acima de 1,5 MB, em Web Worker.
+
+O exemplo **Gêmeo digital — drenagem e edificação exemplo** coloca uma casa de operação IFC, gerada pelo próprio GeoCAD, no terreno da bacia do canal, com série simulada de sensores e um alerta de nível.
+
+Sete projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem, Bacias Aninhadas — Depressões e Fill-Spill, Canal de drenagem — bacia exemplo e Gêmeo digital — drenagem e edificação exemplo.
 
 ## Desenvolvimento local
 

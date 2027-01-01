@@ -9,6 +9,7 @@ import corridorSrc from "../rattle-core/corridor.rattle?raw";
 import gradingSrc from "../rattle-core/grading_pipes.rattle?raw";
 import topoSrc from "../rattle-core/topo.rattle?raw";
 import channelSrc from "../rattle-core/channel.rattle?raw";
+import bimSrc from "../rattle-core/bim.rattle?raw";
 import {
   applyOffset,
   bindPhase1,
@@ -33,7 +34,15 @@ import {
   parseGeoJson,
   parsePointsCsv,
 } from "./io/exchange";
-import { baciasAninhadas, canalDrenagemExemplo, canalDrenagemSeed, estradaDoParque, loteamentoIndustrial, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import { baciasAninhadas, canalDrenagemExemplo, canalDrenagemSeed, estradaDoParque, gemeoDigitalExemplo, loteamentoIndustrial, loteamentoSerraVerde, pointsToCsv, trechoMg010 } from "./samples";
+import {
+  bindBim,
+  clearBim,
+  exposeBim,
+  importIfcBytes,
+  loadSampleModel,
+  showBim,
+} from "./bim/ui";
 import {
   applyChannelSeed,
   bindChannel,
@@ -520,6 +529,7 @@ function renderAll(): void {
   exposeHydro();
   syncChannelPanel();
   exposeChannel();
+  exposeBim();
   if (step === 6) {
     $("road-panel").hidden = true;
     $("site-panel").hidden = true;
@@ -527,6 +537,7 @@ function renderAll(): void {
   }
   hideChannelPanel(step !== 12);
   if (step === 12) hideChannelPanel(false);
+  showBim(step === 13);
   showTopoPanel(step === 11);
   if (step !== 11) {
     const topoPanel = document.getElementById("topo-panel");
@@ -672,6 +683,7 @@ const SAMPLE_NAMES: Record<string, string[]> = {
   industrial: ["Loteamento Completo — Platô Industrial + Rede de Drenagem"],
   bacias: ["Bacias Aninhadas — Depressões e Fill-Spill"],
   canal: ["Canal de drenagem — bacia exemplo"],
+  gemeo: ["Gêmeo digital — drenagem e edificação exemplo"],
 };
 
 const SAMPLE_LABELS: [string, string][] = [
@@ -746,18 +758,19 @@ function localizeLoadedProject(): void {
   }
 }
 
-function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal"): void {
+function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal" | "gemeo"): void {
   pushUndo();
   clearRoadResult();
   clearSiteResult();
   clearHydroResult();
   clearChannelResult();
+  clearBim();
   rasterUnderlay = null;
   cloudOverlay = null;
   lastImport = null;
   const status = document.getElementById("import-status");
   if (status) status.hidden = true;
-  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : kind === "canal" ? canalDrenagemExemplo() : kind === "topo" ? fictitiousProject() : loteamentoIndustrial();
+  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : kind === "canal" || kind === "gemeo" ? (kind === "gemeo" ? gemeoDigitalExemplo() : canalDrenagemExemplo()) : kind === "topo" ? fictitiousProject() : loteamentoIndustrial();
   if (kind === "topo") setTopoState(fictitiousTopo());
   localizeLoadedProject();
   tin = null;
@@ -800,6 +813,26 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | 
         toast(t("sample.loaded", { name: project.name }));
       })
       .catch((err) => toast(err instanceof Error ? err.message : t("sample.siteFail")));
+    return;
+  }
+  if (kind === "gemeo") {
+    step = 13;
+    applyChannelSeed(canalDrenagemSeed());
+    const sizeMode = document.querySelector<HTMLSelectElement>("#ch-size");
+    const lining = document.querySelector<HTMLSelectElement>("#ch-lining");
+    const width = document.querySelector<HTMLInputElement>("#ch-b");
+    if (sizeMode) sizeMode.value = "depth";
+    if (lining) lining.value = "concreto";
+    if (width) width.value = "1.80";
+    computeChannel(false)
+      .then(() => loadSampleModel())
+      .then(() => {
+        renderAll();
+        viewport.resize();
+        viewport.fit(project);
+        toast(t("sample.loaded", { name: project.name }));
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : t("sample.bimFail")));
     return;
   }
   if (kind === "canal") {
@@ -1358,7 +1391,7 @@ function bind(): void {
     btn.addEventListener("click", () => setTool(btn.dataset.tool as ToolId));
   });
   document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal"));
+    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal" | "gemeo"));
   });
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1390,6 +1423,8 @@ function bind(): void {
         if (project.points.length >= 3 && !channelResult()) {
           computeChannel().catch((err) => toast(err instanceof Error ? err.message : t("channel.fail")));
         } else renderAll();
+      } else if (step === 13) {
+        renderAll();
       } else renderAll();
     });
   });
@@ -1436,6 +1471,7 @@ function bind(): void {
   $("btn-earth-grade").addEventListener("click", () => runEarthwork(true));
   $("exaggeration").addEventListener("input", () => {
     if (step === 6) open3d();
+    if (step === 13) showBim(true);
   });
 
   $("toggle-osnap").addEventListener("change", (ev) => {
@@ -1554,6 +1590,14 @@ function bind(): void {
           return;
         }
       }
+      if (name.endsWith(".ifc")) {
+        await importIfcBytes(new Uint8Array(await file.arrayBuffer()), file.size);
+        step = 13;
+        renderAll();
+        toast(t("import.done", { name: file.name }));
+        (ev.target as HTMLInputElement).value = "";
+        return;
+      }
       const text = name.endsWith(".dwg") ? "" : await file.text();
       if (name.endsWith(".csv") || name.endsWith(".txt")) {
         project.points.push(...parsePointsCsv(text));
@@ -1658,7 +1702,18 @@ function bind(): void {
     });
   });
   setSheetNotes(() => [...roadNotesLines(), ...siteNotesLines(), ...channelNotesLines()]);
-  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc, topo: topoSrc, channel: channelSrc };
+  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc, topo: topoSrc, channel: channelSrc, bim: bimSrc };
+  bindBim({
+    project: () => project,
+    tin: () => tin,
+    contours: () => contours,
+    corridor: () => roadResult()?.corridor ?? null,
+    pipes: () => siteNetwork(),
+    channel: () => channelResult(),
+    cloud: () => cloudOverlay,
+    toast,
+    exaggeration: () => Number((document.querySelector("#exaggeration") as HTMLInputElement).value) || 6,
+  });
   bindTopo({
     toast,
     openAbout: () => {
