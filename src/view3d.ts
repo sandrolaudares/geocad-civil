@@ -27,6 +27,10 @@ export class TerrainView {
       const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200000);
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
+      controls.enablePan = true;
+      controls.touches.ONE = THREE.TOUCH.ROTATE;
+      controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+      renderer.domElement.style.touchAction = "none";
       this.scene.add(new THREE.AmbientLight(0xffffff, 0.85));
       const sun = new THREE.DirectionalLight(0xffffff, 0.7);
       sun.position.set(0.4, 1, 0.6);

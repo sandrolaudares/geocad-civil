@@ -91,6 +91,7 @@ import {
   type XY,
 } from "./types";
 import { TerrainView } from "./view3d";
+import { bindShell, syncDockTool, syncFinishButton } from "./ui/shell";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#cad")!;
 const viewport = new Viewport(canvas);
@@ -125,6 +126,12 @@ let undoStack: string[] = [];
 let redoStack: string[] = [];
 let currentLayer = "0";
 let nanCount = 0;
+let lastPointerType: string = "mouse";
+const activePointers = new Map<number, { x: number; y: number }>();
+let pinchStart: { dist: number; cx: number; cy: number } | null = null;
+let touchTap: { id: number; x: number; y: number; t: number } | null = null;
+let longPressTimer = 0;
+let touchMoved = false;
 let rasterUnderlay: { image: HTMLCanvasElement; bbox: [number, number, number, number] } | null = null;
 let cloudOverlay: { x: number; y: number; z: number }[] | null = null;
 let lastImport: TerrainImportResult | null = null;
@@ -213,11 +220,16 @@ function applyOrtho(from: XY, to: XY): XY {
   return dx >= dy ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
 }
 
+function pointerTol(): { snap: number; hit: number; vertex: number } {
+  const coarse = lastPointerType === "touch" || lastPointerType === "pen" || window.matchMedia("(pointer: coarse)").matches;
+  return coarse ? { snap: 22, hit: 18, vertex: 18 } : { snap: 12, hit: 8, vertex: 10 };
+}
+
 function pointerWorld(ev: PointerEvent): XY {
   let world = viewport.eventWorld(ev);
   const last = draft[draft.length - 1];
   if (last) world = applyOrtho(last, world);
-  const snap = viewport.snap(world, project, osnap);
+  const snap = viewport.snap(world, project, osnap, pointerTol().snap);
   return snap ? snap.point : world;
 }
 
@@ -228,6 +240,7 @@ function setTool(next: ToolId): void {
   document.querySelectorAll<HTMLButtonElement>("#tools [data-tool]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.tool === next);
   });
+  syncDockTool(next);
   redraw();
 }
 
@@ -255,12 +268,15 @@ function redraw(): void {
     underlay: rasterUnderlay,
   });
   updateCoords();
+  syncFinishButton((tool === "polyline" || tool === "polygon") && draft.length >= 2);
 }
 
 function updateCoords(): void {
   const unit = crsUnit(project.crs);
   if (!cursor) {
     $("coords").textContent = `X —  Y —  Z —`;
+    const compactEmpty = document.getElementById("coords-compact");
+    if (compactEmpty) compactEmpty.textContent = "X —  Y —  Z —";
     return;
   }
   let zText = "—";
@@ -273,7 +289,10 @@ function updateCoords(): void {
       zText = "—";
     }
   }
-  $("coords").textContent = `X ${fmt(cursor.x, 3)} ${unit}   Y ${fmt(cursor.y, 3)} ${unit}   Z ${zText}`;
+  const text = `X ${fmt(cursor.x, 3)} ${unit}   Y ${fmt(cursor.y, 3)} ${unit}   Z ${zText}`;
+  $("coords").textContent = text;
+  const compact = document.getElementById("coords-compact");
+  if (compact) compact.textContent = text;
 }
 
 const LAYER_LABEL_KEYS: Record<string, string> = {
@@ -1001,35 +1020,48 @@ function acceptPoint(world: XY): void {
 }
 
 function bind(): void {
-  window.addEventListener("resize", () => {
+  const onResize = () => {
     viewport.resize();
     terrain.resize();
     redraw();
     renderProfile();
-  });
+  };
+  window.addEventListener("resize", onResize);
 
-  canvas.addEventListener("pointerdown", async (ev) => {
-    try {
-      canvas.setPointerCapture(ev.pointerId);
-    } catch {
-      /* o ponteiro pode já ter sido liberado */
+  const canvasPoint = (ev: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+  };
+
+  const pinchMetrics = () => {
+    const pts = [...activePointers.values()];
+    if (pts.length < 2) return null;
+    const dx = pts[0].x - pts[1].x;
+    const dy = pts[0].y - pts[1].y;
+    return {
+      dist: Math.hypot(dx, dy) || 1,
+      cx: (pts[0].x + pts[1].x) / 2,
+      cy: (pts[0].y + pts[1].y) / 2,
+    };
+  };
+
+  const clearLongPress = () => {
+    if (longPressTimer) {
+      window.clearTimeout(longPressTimer);
+      longPressTimer = 0;
     }
-    const pan = tool === "pan" || ev.button === 1 || ev.button === 2 || spacePan;
-    if (pan) {
-      panning = true;
-      lastPan = { x: ev.clientX, y: ev.clientY };
-      return;
-    }
-    if (ev.button !== 0) return;
+  };
+
+  async function applyCanvasAction(ev: PointerEvent): Promise<void> {
     const world = pointerWorld(ev);
     if (placeStructure(world)) return;
     if (placeRoadPi(world)) return;
     if (await handlePhase1Click(phase1Host(), pointerWorld(ev))) return;
     if (tool === "select") {
-      const hit = viewport.hitEntity(world, project);
+      const hit = viewport.hitEntity(world, project, pointerTol().hit);
       selectedId = hit?.id ?? null;
       if (hit) {
-        const vi = viewport.hitVertex(world, hit);
+        const vi = viewport.hitVertex(world, hit, pointerTol().vertex);
         const layer = layerOf(project, hit.layer);
         if (vi >= 0 && layer && !layer.locked) {
           pushUndo();
@@ -1045,15 +1077,98 @@ function bind(): void {
       return;
     }
     if (tool === "offset") {
-      const hit = viewport.hitEntity(world, project);
+      const hit = viewport.hitEntity(world, project, pointerTol().hit);
       if (hit) selectedId = hit.id;
       offsetSelected();
       return;
     }
     acceptPoint(world);
+  }
+
+  canvas.addEventListener("pointerdown", async (ev) => {
+    lastPointerType = ev.pointerType || "mouse";
+    try {
+      canvas.setPointerCapture(ev.pointerId);
+    } catch {
+      /* o ponteiro pode já ter sido liberado */
+    }
+    const pt = canvasPoint(ev);
+    activePointers.set(ev.pointerId, pt);
+
+    if (ev.pointerType === "touch") {
+      if (activePointers.size >= 2) {
+        clearLongPress();
+        touchTap = null;
+        panning = false;
+        dragVertex = null;
+        pinchStart = pinchMetrics();
+        return;
+      }
+      touchMoved = false;
+      touchTap = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: Date.now() };
+      const pan = tool === "pan" || spacePan;
+      if (pan) {
+        panning = true;
+        lastPan = { x: ev.clientX, y: ev.clientY };
+      }
+      if (tool === "select") {
+        const world = pointerWorld(ev);
+        const hit = viewport.hitEntity(world, project, pointerTol().hit);
+        if (hit) {
+          const vi = viewport.hitVertex(world, hit, pointerTol().vertex);
+          const layer = layerOf(project, hit.layer);
+          if (vi >= 0 && layer && !layer.locked) {
+            selectedId = hit.id;
+            dragVertex = { id: hit.id, index: vi };
+            pushUndo();
+          }
+        }
+      }
+      clearLongPress();
+      longPressTimer = window.setTimeout(() => {
+        longPressTimer = 0;
+        if (touchMoved || activePointers.size !== 1) return;
+        if ((tool === "polyline" || tool === "polygon") && draft.length >= 2) {
+          finishDraft(tool === "polygon");
+          touchTap = null;
+        }
+      }, 480);
+      return;
+    }
+
+    const pan = tool === "pan" || ev.button === 1 || ev.button === 2 || spacePan;
+    if (pan) {
+      panning = true;
+      lastPan = { x: ev.clientX, y: ev.clientY };
+      return;
+    }
+    if (ev.button !== 0) return;
+    await applyCanvasAction(ev);
   });
 
   canvas.addEventListener("pointermove", (ev) => {
+    lastPointerType = ev.pointerType || lastPointerType;
+    if (activePointers.has(ev.pointerId)) activePointers.set(ev.pointerId, canvasPoint(ev));
+
+    if (ev.pointerType === "touch" && activePointers.size >= 2) {
+      const now = pinchMetrics();
+      if (now && pinchStart) {
+        viewport.zoomAt(now.cx, now.cy, now.dist / pinchStart.dist);
+        viewport.panBy(now.cx - pinchStart.cx, now.cy - pinchStart.cy);
+        pinchStart = now;
+        redraw();
+      }
+      return;
+    }
+
+    if (touchTap && ev.pointerId === touchTap.id) {
+      const dist = Math.hypot(ev.clientX - touchTap.x, ev.clientY - touchTap.y);
+      if (dist > 12) {
+        touchMoved = true;
+        clearLongPress();
+      }
+    }
+
     if (panning) {
       viewport.panBy(ev.clientX - lastPan.x, ev.clientY - lastPan.y);
       lastPan = { x: ev.clientX, y: ev.clientY };
@@ -1068,7 +1183,32 @@ function bind(): void {
     redraw();
   });
 
-  canvas.addEventListener("pointerup", () => {
+  canvas.addEventListener("pointerup", async (ev) => {
+    lastPointerType = ev.pointerType || lastPointerType;
+    activePointers.delete(ev.pointerId);
+    if (activePointers.size < 2) pinchStart = null;
+    clearLongPress();
+
+    if (ev.pointerType === "touch") {
+      const tap = touchTap;
+      const dragged = dragVertex;
+      panning = false;
+      if (dragged && touchMoved) {
+        dragVertex = null;
+        tin = null;
+        refreshMemorial();
+        renderAll();
+        touchTap = null;
+        return;
+      }
+      if (dragged && !touchMoved) dragVertex = null;
+      if (tap && tap.id === ev.pointerId && !touchMoved && Date.now() - tap.t < 450 && activePointers.size === 0) {
+        await applyCanvasAction(ev);
+      }
+      touchTap = null;
+      return;
+    }
+
     panning = false;
     if (dragVertex) {
       dragVertex = null;
@@ -1076,6 +1216,15 @@ function bind(): void {
       refreshMemorial();
       renderAll();
     }
+  });
+
+  canvas.addEventListener("pointercancel", (ev) => {
+    activePointers.delete(ev.pointerId);
+    pinchStart = null;
+    touchTap = null;
+    panning = false;
+    dragVertex = null;
+    clearLongPress();
   });
 
   canvas.addEventListener("dblclick", () => {
@@ -1687,6 +1836,21 @@ function bindRemoteImport(): void {
     last: () => lastImport,
     fromUrl: (url: string) => applyRemoteImport({ url }),
   };
+
+  bindShell({
+    setTool: (next) => setTool(next as ToolId),
+    fit: () => {
+      viewport.fit(project);
+      redraw();
+    },
+    finish: () => finishDraft(tool === "polygon"),
+    resize: () => {
+      viewport.resize();
+      terrain.resize();
+      redraw();
+      renderProfile();
+    },
+  });
 }
 
 function refreshEngineBadge(): void {
