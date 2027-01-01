@@ -2,6 +2,8 @@ import { fmt } from "../format";
 import type { Project, XY, XYZ } from "../types";
 import { parseAsciiDem, readPointCloud, runHydrology, type HydroResult } from "./engine";
 import { t } from "../i18n";
+import { importTerrainFile, importTerrainUrl } from "../io/terrain-import";
+import { ensureCrsOption } from "../types";
 
 export interface HydroOverlay {
   depressions: { id: number; level: number; ring: XY[] }[];
@@ -18,6 +20,7 @@ export interface HydroHost {
   pushUndo: () => void;
   refresh: () => void;
   applyTerrain: (points: XYZ[], label: string) => void;
+  fit?: () => void;
 }
 
 let host: HydroHost | null = null;
@@ -52,6 +55,10 @@ export function hydroOverlay(): HydroOverlay | null {
 export function clearHydroResult(): void {
   result = null;
   demGrid = null;
+}
+
+export function setHydroDemGrid(grid: typeof demGrid): void {
+  demGrid = grid;
 }
 
 function culvertsFromProject(): { x1: number; y1: number; x2: number; y2: number; z1: number; z2: number }[] {
@@ -156,6 +163,23 @@ export function exposeHydro(): void {
 
 async function importCloud(file: File): Promise<void> {
   if (!host) return;
+  const project = host.project();
+  const world = (document.querySelector("#world-file") as HTMLInputElement | null)?.files?.[0];
+  const worldFileText = world ? await world.text() : undefined;
+  const imported = await importTerrainFile(file, { project, worldFileText });
+  if (imported) {
+    if (imported.crs?.startsWith("EPSG:")) ensureCrsOption(imported.crs);
+    if (imported.kind === "rgb") {
+      host.fit?.();
+      host.refresh();
+      host.toast(imported.warning ? `${imported.label}. ${imported.warning}` : imported.label);
+      return;
+    }
+    demGrid = imported.dem;
+    host.applyTerrain(imported.points, imported.label);
+    if (imported.warning) host.toast(imported.warning);
+    return;
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const cloud = await readPointCloud(bytes);
   demGrid = null;
@@ -163,6 +187,21 @@ async function importCloud(file: File): Promise<void> {
     cloud.points.map((p) => ({ x: p.x, y: p.y, z: p.z })),
     `${file.name}: ${cloud.count} pontos, ${cloud.kept} no terreno`,
   );
+}
+
+async function importRemote(url: string): Promise<void> {
+  if (!host) return;
+  const imported = await importTerrainUrl(url, { project: host.project() });
+  if (imported.crs?.startsWith("EPSG:")) ensureCrsOption(imported.crs);
+  if (imported.kind === "rgb") {
+    host.fit?.();
+    host.refresh();
+    host.toast(imported.warning ? `${imported.label}. ${imported.warning}` : imported.label);
+    return;
+  }
+  demGrid = imported.dem;
+  host.applyTerrain(imported.points, imported.label);
+  if (imported.warning) host.toast(imported.warning);
 }
 
 async function importAscii(file: File): Promise<void> {
@@ -200,6 +239,21 @@ export function bindHydro(next: HydroHost): void {
   $("btn-hydro-grade").addEventListener("click", () => {
     computeHydro("simulate", false, true).catch((err) => host?.toast(err instanceof Error ? err.message : t("hydro.pondFail")));
   });
+  document.querySelector("#btn-remote-import")?.addEventListener("click", async () => {
+    const url = (document.querySelector("#remote-url") as HTMLInputElement | null)?.value.trim();
+    if (!url) {
+      host?.toast(t("import.urlMissing"));
+      return;
+    }
+    try {
+      host?.pushUndo();
+      await importRemote(url);
+      if (host?.points().length) await computeHydro("simulate", true);
+      host?.toast(t("hydro.imported", { name: url }));
+    } catch (err) {
+      host?.toast(err instanceof Error ? err.message : t("hydro.importFail"));
+    }
+  });
   document.querySelector("#hydro-import")?.addEventListener("change", async (ev) => {
     const file = (ev.target as HTMLInputElement).files?.[0];
     if (!file) return;
@@ -208,7 +262,7 @@ export function bindHydro(next: HydroHost): void {
       const name = file.name.toLowerCase();
       if (name.endsWith(".asc") || name.endsWith(".txt") || name.endsWith(".dem")) await importAscii(file);
       else await importCloud(file);
-      await computeHydro("simulate", true);
+      if (host?.points().length) await computeHydro("simulate", true);
       host?.toast(t("hydro.imported", { name: file.name }));
     } catch (err) {
       host?.toast(err instanceof Error ? err.message : t("hydro.importFail"));
@@ -219,7 +273,7 @@ export function bindHydro(next: HydroHost): void {
 
 export async function importHydroFile(file: File): Promise<boolean> {
   const name = file.name.toLowerCase();
-  if (name.endsWith(".las") || name.endsWith(".laz") || name.endsWith(".copc.laz")) {
+  if (name.endsWith(".las") || name.endsWith(".laz") || name.endsWith(".copc.laz") || name.endsWith(".tif") || name.endsWith(".tiff") || name.endsWith(".cog")) {
     await importCloud(file);
     return true;
   }

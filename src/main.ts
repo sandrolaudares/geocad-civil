@@ -70,6 +70,7 @@ import { setSheetNotes } from "./plot/sheet";
 import {
   closedRing,
   CRS_OPTIONS,
+  ensureCrsOption,
   emptyProject,
   entityById,
   layerOf,
@@ -87,6 +88,9 @@ import {
   type XY,
 } from "./types";
 import { TerrainView } from "./view3d";
+import { clearRasterUnderlay, getRasterUnderlay } from "./io/raster";
+import { importTerrainUrl } from "./io/terrain-import";
+import { setHydroDemGrid } from "./hydro/phase4";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#cad")!;
 const viewport = new Viewport(canvas);
@@ -245,6 +249,7 @@ function redraw(): void {
     road: roadOverlay(),
     site: siteOverlay(),
     hydro: hydroOverlay(),
+    underlay: getRasterUnderlay(),
   });
   updateCoords();
 }
@@ -487,6 +492,7 @@ function renderAll(): void {
   });
   const crs = document.querySelector<HTMLSelectElement>("#crs")!;
   const exportCrs = document.querySelector<HTMLSelectElement>("#export-crs")!;
+  if (![...crs.options].some((opt) => opt.value === project.crs)) fillCrs();
   crs.value = project.crs;
   exportCrs.value = project.crs;
   if (step === 6) open3d();
@@ -692,6 +698,7 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
   clearRoadResult();
   clearSiteResult();
   clearHydroResult();
+  clearRasterUnderlay();
   project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : loteamentoIndustrial();
   localizeLoadedProject();
   tin = null;
@@ -1163,6 +1170,7 @@ function bind(): void {
   $("btn-blank").addEventListener("click", () => {
     $("welcome").hidden = true;
     project = emptyProject();
+    clearRasterUnderlay();
     viewport.fit(project);
     renderAll();
   });
@@ -1301,10 +1309,11 @@ function bind(): void {
     try {
       pushUndo();
       const name = file.name.toLowerCase();
-      if (name.endsWith(".las") || name.endsWith(".laz") || name.endsWith(".copc.laz") || name.endsWith(".asc")) {
+      if (name.endsWith(".las") || name.endsWith(".laz") || name.endsWith(".copc.laz") || name.endsWith(".asc") || name.endsWith(".tif") || name.endsWith(".tiff") || name.endsWith(".cog")) {
         const used = await importHydroFile(file);
         if (used) {
-          await computeHydro("simulate", true);
+          if (project.points.length >= 3) await computeHydro("simulate", true);
+          fillCrs();
           toast(t("import.done", { name: file.name }));
           (ev.target as HTMLInputElement).value = "";
           return;
@@ -1375,6 +1384,18 @@ function bind(): void {
     toast,
     pushUndo,
     refresh: () => renderAll(),
+    fit: () => {
+      const underlay = getRasterUnderlay();
+      viewport.fit(
+        project,
+        underlay
+          ? [
+              { x: underlay.minX, y: underlay.minY },
+              { x: underlay.maxX, y: underlay.maxY },
+            ]
+          : [],
+      );
+    },
     applyTerrain: (pts, label) => {
       project.points = pts.map((p, i) => ({
         id: `MDT-${String(i + 1).padStart(4, "0")}`,
@@ -1387,7 +1408,17 @@ function bind(): void {
       contours = engine.contours(surveyXYZ(), project.contourInterval);
       showTin = true;
       showContours = true;
-      viewport.fit(project);
+      const underlay = getRasterUnderlay();
+      viewport.fit(
+        project,
+        underlay
+          ? [
+              { x: underlay.minX, y: underlay.minY },
+              { x: underlay.maxX, y: underlay.maxY },
+            ]
+          : [],
+      );
+      fillCrs();
       renderAll();
     },
   });
@@ -1577,6 +1608,44 @@ async function boot(): Promise<void> {
   bind();
   viewport.resize();
   renderAll();
+  (window as unknown as { geocadImport?: unknown }).geocadImport = {
+    url: async (url: string) => {
+      $("welcome").hidden = true;
+      const imported = await importTerrainUrl(url, { project });
+      if (imported.crs?.startsWith("EPSG:")) ensureCrsOption(imported.crs);
+      if (imported.kind !== "rgb") {
+        setHydroDemGrid(imported.dem);
+        project.points = imported.points.map((p, i) => ({
+          id: `MDT-${String(i + 1).padStart(4, "0")}`,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          desc: imported.label,
+        }));
+        tin = engine.triangulate(surveyXYZ());
+        contours = engine.contours(surveyXYZ(), project.contourInterval);
+        showTin = true;
+        showContours = true;
+      }
+      fillCrs();
+      const underlay = getRasterUnderlay();
+      viewport.fit(
+        project,
+        underlay
+          ? [
+              { x: underlay.minX, y: underlay.minY },
+              { x: underlay.maxX, y: underlay.maxY },
+            ]
+          : [],
+      );
+      renderAll();
+      return { kind: imported.kind, label: imported.label, crs: imported.crs, points: imported.points.length, warning: imported.warning ?? null };
+    },
+    underlay: () => {
+      const underlay = getRasterUnderlay();
+      return underlay ? { name: underlay.name, minX: underlay.minX, minY: underlay.minY, maxX: underlay.maxX, maxY: underlay.maxY } : null;
+    },
+  };
 }
 
 boot();
