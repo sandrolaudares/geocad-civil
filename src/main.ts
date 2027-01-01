@@ -7,6 +7,7 @@ import earthworkSrc from "../rattle-core/earthwork.rattle?raw";
 import editSrc from "../rattle-core/edit.rattle?raw";
 import corridorSrc from "../rattle-core/corridor.rattle?raw";
 import gradingSrc from "../rattle-core/grading_pipes.rattle?raw";
+import topoSrc from "../rattle-core/topo.rattle?raw";
 import {
   applyOffset,
   bindPhase1,
@@ -92,6 +93,9 @@ import {
 } from "./types";
 import { TerrainView } from "./view3d";
 import { bindShell, syncDockTool, syncFinishButton } from "./ui/shell";
+import { bindTopo, setTopoState, showTopoPanel } from "./topo/ui";
+import { fictitiousProject, fictitiousTopo } from "./topo/sample";
+import { geodeticToUtm } from "./topo/geodesy";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#cad")!;
 const viewport = new Viewport(canvas);
@@ -503,6 +507,11 @@ function renderAll(): void {
     $("road-panel").hidden = true;
     $("site-panel").hidden = true;
   }
+  showTopoPanel(step === 11);
+  if (step !== 11) {
+    const topoPanel = document.getElementById("topo-panel");
+    if (topoPanel) topoPanel.hidden = true;
+  }
   renderLayers();
   renderPoints();
   renderStats();
@@ -714,7 +723,7 @@ function localizeLoadedProject(): void {
   }
 }
 
-function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): void {
+function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo"): void {
   pushUndo();
   clearRoadResult();
   clearSiteResult();
@@ -724,7 +733,8 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
   lastImport = null;
   const status = document.getElementById("import-status");
   if (status) status.hidden = true;
-  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : loteamentoIndustrial();
+  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : kind === "topo" ? fictitiousProject() : loteamentoIndustrial();
+  if (kind === "topo") setTopoState(fictitiousTopo());
   localizeLoadedProject();
   tin = null;
   contours = [];
@@ -778,6 +788,14 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias"): 
         toast(t("sample.loaded", { name: project.name }));
       })
       .catch((err) => toast(err instanceof Error ? err.message : t("sample.hydroFail")));
+    return;
+  }
+  if (kind === "topo") {
+    step = 11;
+    showTopoPanel(true);
+    viewport.fit(project);
+    renderAll();
+    toast(t("sample.loaded", { name: project.name }));
     return;
   }
   if (kind === "parque") {
@@ -1294,7 +1312,7 @@ function bind(): void {
     btn.addEventListener("click", () => setTool(btn.dataset.tool as ToolId));
   });
   document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias"));
+    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo"));
   });
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1318,6 +1336,9 @@ function bind(): void {
         if (project.points.length >= 3 && !hydroResult()) {
           computeHydro("simulate").catch((err) => toast(err instanceof Error ? err.message : t("hydro.fail")));
         } else renderAll();
+      } else if (step === 11) {
+        showTopoPanel(true);
+        renderAll();
       } else renderAll();
     });
   });
@@ -1564,7 +1585,32 @@ function bind(): void {
     refresh: () => renderAll(),
   });
   setSheetNotes(() => [...roadNotesLines(), ...siteNotesLines()]);
-  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc };
+  const sources: Record<string, string> = { geometry: geometrySrc, tin: tinSrc, earthwork: earthworkSrc, edit: editSrc, corridor: corridorSrc, grading: gradingSrc, topo: topoSrc };
+  bindTopo({
+    toast,
+    openAbout: () => {
+      $("credits-modal").hidden = false;
+    },
+    showParcel: (topo) => {
+      project.points = topo.vertices.map((v) => {
+        const u = geodeticToUtm(v.lat, v.lon);
+        return { id: v.code, x: u.x, y: u.y, z: v.h, desc: v.kind };
+      });
+      project.entities = project.entities.filter((e) => e.layer !== "LOTES");
+      project.entities.push({
+        id: uid("per"),
+        kind: "polygon",
+        layer: "LOTES",
+        name: topo.property.denominacao,
+        pts: topo.vertices.map((v) => {
+          const u = geodeticToUtm(v.lat, v.lon);
+          return { x: u.x, y: u.y };
+        }),
+      });
+      viewport.fit(project);
+      renderAll();
+    },
+  });
   $("btn-credits").addEventListener("click", () => {
     $("credits-modal").hidden = false;
   });

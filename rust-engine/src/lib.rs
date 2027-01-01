@@ -18,6 +18,7 @@ mod pipes;
 mod profile;
 mod road;
 mod tin;
+mod topo;
 
 use contour::generate_contours;
 use edit::api_cad;
@@ -465,6 +466,37 @@ pub fn road_design(body: &str) -> String {
 #[wasm_bindgen]
 pub fn cad_edit(body: &str) -> String {
     api_cad(body)
+}
+
+pub fn api_sgl_area(points_json: &str) -> String {
+    let raw: Vec<InPoint> = match serde_json::from_str(points_json) {
+        Ok(v) => v,
+        Err(e) => return fail(&format!("JSON SGL inválido: {e}")),
+    };
+    let coords: Vec<(f64, f64, f64)> = raw.iter().map(|p| (p.x, p.y, p.z)).collect();
+    match topo::sgl_area(&coords) {
+        Ok((area, peri)) => json!({ "ok": true, "nan": 0, "area": area, "perimeter": peri }).to_string(),
+        Err(e) => fail(&e),
+    }
+}
+
+pub fn api_sad69_to_sirgas(lat: f64, lon: f64, h: f64) -> String {
+    match topo::sad69_to_sirgas(lat, lon, h) {
+        Ok((lat, lon, h)) => json!({ "ok": true, "nan": 0, "lat": lat, "lon": lon, "h": h }).to_string(),
+        Err(e) => fail(&e),
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn sgl_area(points_json: &str) -> String {
+    api_sgl_area(points_json)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn sad69_to_sirgas(lat: f64, lon: f64, h: f64) -> String {
+    api_sad69_to_sirgas(lat, lon, h)
 }
 
 #[cfg(test)]
