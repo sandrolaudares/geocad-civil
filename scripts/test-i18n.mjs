@@ -58,6 +58,7 @@ const sameOk = new Set([
   "mobile.pl", "mobile.pan", "mobile.fit", "about.author", "about.affiliation", "topo.exportCar",
   "channel.tc.california", "channel.method.scs", "channel.sec.trap", "channel.sec.tri",
   "channel.checkOk", "channel.checkNok", "status.osnap", "status.ortho", "status.offset",
+  "layer.tin", "layer.xref", "layer.offset", "layer.zero",
   "sheet.institution", "credits.lead", "legal",
 ]);
 const ptMarker = /[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]|\b(não|para|pelo|pela|arquivo|camada|desenho|terreno|curva|alinhamento|platô|talude|vazão|bacia|gêmeo|edificação|pavimento|laje|parede)\b/i;
@@ -76,6 +77,35 @@ for (const match of html.matchAll(/<([a-z0-9]+)([^>]*)>([^<]*[áàâãéêíóô
     errors.push(`hardcoded Portuguese in index.html: ${text.slice(0, 80)}`);
   }
 }
+
+const typesSrc = readFileSync(join(root, "src/types.ts"), "utf8");
+const mainSrc = readFileSync(join(root, "src/main.ts"), "utf8");
+const layerBlock = typesSrc.slice(typesSrc.indexOf("export function defaultLayers"), typesSrc.indexOf("export function defaultDimStyle"));
+const layerNames = [...layerBlock.matchAll(/name: "([^"]+)"/g)].map((m) => m[1]);
+const labelMap = Object.fromEntries([...mainSrc.matchAll(/(?:"0"|[A-Z0-9]+):\s*"(layer\.[^"]+)"/g)].map((m) => {
+  const raw = m[0].split(":")[0].replaceAll('"', "");
+  return [raw, m[1]];
+}));
+for (const name of layerNames) {
+  const key = labelMap[name];
+  if (!key) errors.push(`layer ${name} has no UI label mapping`);
+  else if (!(key in pt) || !(key in en)) errors.push(`missing layer label key ${key}`);
+  else if (/^(BACIA|CANAL|SECAO|CURVAS|PLATO|ESTACAS|COTAS|HACHURA|BLOCOS|CORREDOR|REDE|LOTES|EIXO|PONTOS)$/.test(en[key])) {
+    errors.push(`English layer label still Portuguese: ${key}=${en[key]}`);
+  }
+}
+const htmlNoI18n = html.replace(/<([a-z0-9]+)([^>]*data-i18n(?:-title|-placeholder|-aria|-html)?="[^"]*"[^>]*)>[^<]*</gi, "<$1$2><");
+if (/\banos\b/.test(htmlNoI18n)) errors.push("hardcoded unit 'anos' in index.html");
+if (/\banos\b/i.test(en["channel.tr"] || "")) errors.push("English return period still uses anos");
+if (!/\(years\)/i.test(en["channel.tr"] || "")) errors.push("English return period missing (years)");
+for (const key of ["channel.lu.pasture", "channel.lu.crop", "channel.lu.residential", "layer.catchment", "layer.channel", "layer.section"]) {
+  if (!(key in pt) || !(key in en)) errors.push(`missing i18n key ${key}`);
+}
+if (/\b(pastagem|cultivo|residencial)\b/i.test(`${en["channel.lu.pasture"]} ${en["channel.lu.crop"]} ${en["channel.lu.residential"]}`)) {
+  errors.push("English land-use names still Portuguese");
+}
+const unitWords = [...htmlNoI18n.matchAll(/\b(anos|dias|horas|metros|milimetros|milímetros)\b/gi)];
+if (unitWords.length) errors.push(`hardcoded Portuguese unit in index.html: ${unitWords.map((m) => m[0]).join(", ")}`);
 
 if (errors.length) {
   console.error(errors.join("\n"));

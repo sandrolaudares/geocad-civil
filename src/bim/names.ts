@@ -24,6 +24,11 @@ const IFC_EN: Record<string, string> = {
   "Janela norte P1": "North window, level 1",
   Cobertura: "Roof",
   "Casa de bombas": "Pump house",
+  "Terreno TIN": "TIN terrain",
+  "Corredor viario": "Road corridor",
+  "Corredor viário": "Road corridor",
+  Alinhamento: "Alignment",
+  "Canal de drenagem": "Drainage channel",
 };
 
 const SENSOR_EN: Record<string, string> = {

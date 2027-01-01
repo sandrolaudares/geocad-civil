@@ -893,7 +893,7 @@ export function exposePhase1(host: Phase1Host): void {
     async showcase() {
       const project = host.project();
       ensureBuiltins(project);
-      const lot = project.entities.find((e) => e.name === "Lote 01" && e.kind === "polygon");
+      const lot = project.entities.find((e) => (e.name === "Lote 01" || e.name === "Lot 01") && e.kind === "polygon");
       if (!lot) throw new Error(t("err.sampleLot"));
       host.setSelectedId(lot.id);
       const pattern = document.querySelector<HTMLSelectElement>("#hatch-pattern");

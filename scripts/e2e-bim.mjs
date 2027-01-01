@@ -22,7 +22,7 @@ await page.setViewport({ width: 1600, height: 1000 });
 await page.goto(`${base}${base.includes("?") ? "&" : "?"}lang=en`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.waitForFunction(() => (document.querySelector("#engine-badge")?.textContent || "").includes("WASM"), { timeout: 30000 });
 const version = await page.$eval(".brand div span", (el) => el.textContent || "");
-if (!version.includes("2.3.1")) errors.push(`version ${version}`);
+if (!version.includes("2.3.2")) errors.push(`version ${version}`);
 
 await page.click('.welcome-card [data-sample="gemeo"]');
 await page.waitForFunction(() => window.geocadBim && window.geocadBim.catalog() && window.geocadBim.catalog().elementCount > 10, { timeout: 60000 });
@@ -58,6 +58,11 @@ if (/Laje|Parede|Terreo|Nível|Vazão|Chuva|Recalque/.test(`${summary.tree} ${su
 }
 if (!summary.dash.includes("Channel water level")) errors.push(`dash ${summary.dash.slice(0, 180)}`);
 if (!summary.alert.includes("Alert")) errors.push("alert banner missing at end of timeline");
+const layers = await page.$eval("#layers", (el) => el.textContent || "");
+if (!layers.includes("Catchment") || !layers.includes("Channel") || !layers.includes("Section")) {
+  errors.push(`English layer labels missing: ${layers.slice(0, 240)}`);
+}
+if (/\b(BACIA|CANAL|SECAO)\b/.test(layers)) errors.push(`Portuguese layer names in English UI: ${layers.slice(0, 240)}`);
 
 await page.evaluate(() => {
   document.querySelector("#welcome")?.setAttribute("hidden", "");

@@ -444,10 +444,13 @@ function drawRoadCharts(): void {
 function syncAxis(project: Project): void {
   if (!result) return;
   const pts = result.alignment.points.map((p) => ({ x: p.x, y: p.y }));
-  const existing = project.entities.find((e) => e.layer === "EIXO" && e.name === "Eixo calculado");
-  if (existing) existing.pts = pts;
-  else project.entities.push({ id: `eixo-${Date.now()}`, kind: "polyline", layer: "EIXO", pts, name: "Eixo calculado" });
-  project.alignmentId = project.entities.find((e) => e.name === "Eixo calculado")?.id ?? project.alignmentId;
+  const axisNames = new Set(["Eixo calculado", "Computed axis", t("road.axisComputed")]);
+  const existing = project.entities.find((e) => e.layer === "EIXO" && e.name && axisNames.has(e.name));
+  if (existing) {
+    existing.pts = pts;
+    existing.name = t("road.axisComputed");
+  } else project.entities.push({ id: `eixo-${Date.now()}`, kind: "polyline", layer: "EIXO", pts, name: t("road.axisComputed") });
+  project.alignmentId = project.entities.find((e) => e.layer === "EIXO" && e.name && axisNames.has(e.name))?.id ?? project.alignmentId;
 }
 
 export async function computeRoad(showToast = true): Promise<RoadResult> {
