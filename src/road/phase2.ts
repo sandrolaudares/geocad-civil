@@ -2,7 +2,7 @@ import { downloadBlob, downloadText, fmt, formatDnitStation } from "../format";
 import { buildPdf, pdfText } from "../io/pdf";
 import type { Project, RoadAssembly, RoadPi, RoadPiv, XY, XYZ } from "../types";
 import { roadDesign, type RoadResult, type RoadSection } from "./engine";
-import { t } from "../i18n";
+import { getLang, t } from "../i18n";
 
 export interface RoadOverlay {
   center: XY[];
@@ -82,7 +82,9 @@ export function roadNotesLines(): string[] {
 
 export function notesCsv(): string {
   const rows = [
-    "estaca,eixo_cota_tn,eixo_cota_projeto,vermelha,borda_esq_offset,borda_esq_cota,borda_dir_offset,borda_dir_cota,offset_esq,cota_offset_esq,offset_dir,cota_offset_dir,area_corte,area_aterro,superelevacao",
+    getLang() === "en"
+      ? "station,axis_ground_z,axis_design_z,cut_fill,left_edge_offset,left_edge_z,right_edge_offset,right_edge_z,left_daylight_offset,left_daylight_z,right_daylight_offset,right_daylight_z,cut_area,fill_area,superelevation"
+      : "estaca,eixo_cota_tn,eixo_cota_projeto,vermelha,borda_esq_offset,borda_esq_cota,borda_dir_offset,borda_dir_cota,offset_esq,cota_offset_esq,offset_dir,cota_offset_dir,area_corte,area_aterro,superelevacao",
   ];
   for (const n of result?.notes ?? []) {
     rows.push(
@@ -109,7 +111,7 @@ export function notesCsv(): string {
 }
 
 function curveCsv(): string {
-  const rows = ["pi,tipo,raio,delta_g,tangente,desenvolvimento,afastamento,ls_entrada,ls_saida,theta_entrada,theta_saida,p_entrada,k_entrada,pc,pt"];
+  const rows = [getLang() === "en" ? "pi,type,radius,delta_deg,tangent,length,external,ls_in,ls_out,theta_in,theta_out,shift_in,throw_in,pc,pt" : "pi,tipo,raio,delta_g,tangente,desenvolvimento,afastamento,ls_entrada,ls_saida,theta_entrada,theta_saida,p_entrada,k_entrada,pc,pt"];
   for (const c of result?.alignment.curves ?? []) {
     rows.push(
       [c.pi, c.kind, c.radius, c.deltaDeg, c.tangent, c.length, c.external, c.lsIn, c.lsOut, c.thetaInDeg, c.thetaOutDeg, c.shiftIn, c.throwIn, c.pc, c.pt].join(","),
@@ -146,7 +148,7 @@ function curveDxf(): string {
 function curvePdf(): Uint8Array {
   const cmds = [pdfText(36, 560, 14, t("road.curveTitle")), pdfText(36, 542, 9, host?.project().name ?? "GeoCAD Civil")];
   let y = 520;
-  cmds.push(pdfText(36, y, 8, "PI   Tipo        R        Delta      T        D        E       Ls      PC        PT"));
+  cmds.push(pdfText(36, y, 8, getLang() === "en" ? "PI   Type        R        Delta      T        D        E       Ls      PC        PT" : "PI   Tipo        R        Delta      T        D        E       Ls      PC        PT"));
   y -= 14;
   for (const c of result?.alignment.curves ?? []) {
     cmds.push(

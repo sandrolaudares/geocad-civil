@@ -19,7 +19,7 @@ async function shot(lang, file) {
     if (msg.type() === "error") errors.push(msg.text());
   });
   await page.setViewport({ width: 1500, height: 960 });
-  const url = lang === "en" ? `${base}?lang=en` : base;
+  const url = lang === "en" ? `${base}${base.includes("?") ? "&" : "?"}lang=en` : `${base}${base.includes("?") ? "&" : "?"}lang=pt`;
   await page.goto(url, { waitUntil: "networkidle0", timeout: 60000 });
   await page.waitForFunction(() => (document.querySelector("#engine-badge")?.textContent || "").includes("WASM"), { timeout: 30000 });
   const welcome = await page.$eval(".welcome-card", (el) => el.textContent || "");
@@ -51,9 +51,9 @@ const en = await shot("en", process.argv[5] || "geocad_en_nested_basins.png");
 // Switcher persistence: start PT, click EN, reload without query.
 const page = await browser.newPage();
 await page.setViewport({ width: 1400, height: 900 });
-await page.goto(base, { waitUntil: "networkidle0", timeout: 60000 });
+await page.goto(`${base}${base.includes("?") ? "&" : "?"}lang=pt`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.evaluate(() => localStorage.removeItem("geocad-lang"));
-await page.goto(base, { waitUntil: "networkidle0", timeout: 60000 });
+await page.goto(`${base}${base.includes("?") ? "&" : "?"}lang=pt`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.click('[data-lang="en"]');
 await page.waitForFunction(() => document.documentElement.lang === "en");
 const afterClick = await page.$eval("#btn-credits", (el) => el.textContent || "");

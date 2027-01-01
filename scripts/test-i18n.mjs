@@ -52,6 +52,31 @@ for (const key of used) {
   if (!(key in en)) errors.push(`UI key missing in en: ${key}`);
 }
 
+const sameOk = new Set([
+  "step.7", "tool.offset", "th.id", "th.volume", "th.material", "civil.title", "points.desc",
+  "dim.linear", "dim.angular", "export.dxf", "action.remote", "mobile.menu", "mobile.sel",
+  "mobile.pl", "mobile.pan", "mobile.fit", "about.author", "about.affiliation", "topo.exportCar",
+  "channel.tc.california", "channel.method.scs", "channel.sec.trap", "channel.sec.tri",
+  "channel.checkOk", "channel.checkNok", "status.osnap", "status.ortho", "status.offset",
+  "sheet.institution", "credits.lead", "legal",
+]);
+const ptMarker = /[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]|\b(não|para|pelo|pela|arquivo|camada|desenho|terreno|curva|alinhamento|platô|talude|vazão|bacia|gêmeo|edificação|pavimento|laje|parede)\b/i;
+for (const key of enKeys) {
+  if (en[key] === pt[key] && !sameOk.has(key)) errors.push(`en equals pt: ${key}`);
+  if (ptMarker.test(en[key]) && key !== "about.affiliation" && key !== "sheet.institution" && key !== "credits.lead" && key !== "legal") {
+    errors.push(`Portuguese leftover in en: ${key}: ${en[key]}`);
+  }
+}
+
+for (const match of html.matchAll(/<([a-z0-9]+)([^>]*)>([^<]*[áàâãéêíóôõúçÁÉÍÓÚÇ][^<]*)</gi)) {
+  const attrs = match[2] || "";
+  const text = match[3].trim();
+  if (!text) continue;
+  if (!/data-i18n(?:-title|-placeholder|-aria|-html)?=/.test(attrs)) {
+    errors.push(`hardcoded Portuguese in index.html: ${text.slice(0, 80)}`);
+  }
+}
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);

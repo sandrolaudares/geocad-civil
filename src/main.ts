@@ -1,5 +1,5 @@
 import "./styles.css";
-import { initLang, setLang, t, type Lang } from "./i18n";
+import { getLang, initLang, setLang, t, type Lang } from "./i18n";
 import { localizeError } from "./i18n/errors";
 import geometrySrc from "../rattle-core/geometry.rattle?raw";
 import tinSrc from "../rattle-core/tin.rattle?raw";
@@ -41,6 +41,7 @@ import {
   exposeBim,
   importIfcBytes,
   loadSampleModel,
+  relocalizeBim,
   showBim,
 } from "./bim/ui";
 import {
@@ -711,6 +712,7 @@ function sampleKindOf(name: string): string | null {
     industrial: ["Complete Subdivision — Industrial Pad + Drainage Network"],
     bacias: ["Nested Basins — Depressions and Fill-Spill"],
     canal: ["Drainage channel — sample catchment"],
+    gemeo: ["Digital twin — drainage and sample building"],
   };
   for (const [kind, names] of Object.entries(english)) {
     if (names.includes(name)) return kind;
@@ -727,6 +729,7 @@ function localizeLoadedProject(): void {
     if (kind === "industrial") project.sheet.notes = t("sample.industrial.notes");
     if (kind === "bacias") project.sheet.notes = t("sample.bacias.notes");
     if (kind === "canal") project.sheet.notes = t("sample.canal.notes");
+    if (kind === "gemeo") project.sheet.notes = t("sample.gemeo.notes");
   }
   const labelMap = new Map<string, string>();
   for (const [ptLabel, key] of SAMPLE_LABELS) {
@@ -1643,7 +1646,7 @@ function bind(): void {
     downloadBlob(blob, "geocad-civil-qgis.zip");
   });
   $("btn-csv").addEventListener("click", () => {
-    downloadText(pointsToCsv(project.points), "pontos-xyz.csv", "text/csv");
+    downloadText(pointsToCsv(project.points, getLang()), getLang() === "en" ? "points-xyz.csv" : "pontos-xyz.csv", "text/csv");
   });
 
   bindRemoteImport();
@@ -2044,6 +2047,7 @@ function bindLanguage(): void {
       const lang = (btn.dataset.lang === "en" ? "en" : "pt") as Lang;
       setLang(lang);
       localizeLoadedProject();
+      relocalizeBim();
       fillCrs();
       if (project.crs) ensureCrsOption(project.crs, project.crs);
       refreshEngineBadge();

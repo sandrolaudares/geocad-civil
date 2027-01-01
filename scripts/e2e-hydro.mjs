@@ -20,7 +20,7 @@ page.on("console", (msg) => {
 });
 
 await page.setViewport({ width: 1500, height: 960 });
-await page.goto(base, { waitUntil: "networkidle0", timeout: 60000 });
+await page.goto(base.includes("?") ? `${base}&lang=pt` : `${base}?lang=pt`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.waitForFunction(() => {
   const badge = document.querySelector("#engine-badge");
   return badge && !badge.textContent.includes("Motor…");
@@ -29,7 +29,7 @@ const badge = await page.$eval("#engine-badge", (el) => el.textContent || "");
 if (!badge.includes("Rust/WASM")) errors.push(`engine badge: ${badge}`);
 
 const version = await page.$eval(".brand div span", (el) => el.textContent || "");
-if (!version.includes("2.3.0")) errors.push(`version ${version}`);
+if (!version.includes("2.3.1")) errors.push(`version ${version}`);
 
 await page.click('.welcome-card [data-sample="bacias"]');
 await page.waitForFunction(() => window.geocadHydro && window.geocadHydro.result(), { timeout: 30000 });

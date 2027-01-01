@@ -33,7 +33,7 @@
           <span class="mark" aria-hidden="true"></span>
           <div>
             <strong>GeoCAD Civil</strong>
-            <span data-i18n="brand.tag">CAD + Civil + Topo + BIM no navegador, integrado ao QGIS · v2.3.0</span>
+            <span data-i18n="brand.tag">CAD + Civil + Topo + BIM no navegador, integrado ao QGIS · v2.3.1</span>
           </div>
         </div>
         <div class="top-end">
@@ -56,9 +56,10 @@
             <button type="button" id="btn-credits" data-i18n="action.about">Sobre</button>
           </div>
           <div class="lang-switch" role="group" data-i18n-aria="lang.group" aria-label="Idioma">
-            <button type="button" data-lang="pt" class="active" aria-pressed="true">PT</button>
+            <span class="lang-label" data-i18n="lang.label">Idioma</span>
+            <button type="button" data-lang="pt" class="active" aria-pressed="true" title="Português">PT</button>
             <span aria-hidden="true">|</span>
-            <button type="button" data-lang="en" aria-pressed="false">EN</button>
+            <button type="button" data-lang="en" aria-pressed="false" title="English">EN</button>
           </div>
           <span id="engine-badge" class="badge" data-i18n="engine.loading">Motor…</span>
           <button type="button" id="btn-menu" class="compact-only" data-i18n-aria="mobile.menu" aria-label="Menu" aria-expanded="false" aria-controls="top-actions">☰</button>
@@ -594,12 +595,12 @@
           <button type="button" id="btn-status-more" data-i18n="mobile.options">Opções</button>
         </div>
         <div class="status-extra">
-          <label><input id="toggle-osnap" type="checkbox" checked /> OSNAP</label>
-          <label><input id="toggle-ortho" type="checkbox" /> Ortho</label>
+          <label><input id="toggle-osnap" type="checkbox" checked /> <span data-i18n="status.osnap">OSNAP</span></label>
+          <label><input id="toggle-ortho" type="checkbox" /> <span data-i18n="status.ortho">Ortho</span></label>
           <label><input id="toggle-grid" type="checkbox" checked /> <span data-i18n="status.grid">Grade</span></label>
           <label><span data-i18n="status.z">Cota Z</span> <input id="point-z" type="number" step="0.001" value="0" /></label>
-          <label>Offset <input id="offset-dist" type="number" step="0.01" value="2" /> m</label>
-          <label>SRC
+          <label><span data-i18n="status.offset">Offset</span> <input id="offset-dist" type="number" step="0.01" value="2" /> m</label>
+          <label><span data-i18n="status.crs">SRC</span>
             <select id="crs"></select>
           </label>
           <span id="coords">X — &nbsp; Y — &nbsp; Z —</span>
@@ -608,7 +609,7 @@
           </form>
         </div>
       </footer>
-      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.3.0</p>
+      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.3.1</p>
     </div>
     <div id="sheet-backdrop" class="sheet-backdrop compact-only" hidden></div>
 
@@ -688,11 +689,11 @@
         <p><strong data-i18n="about.authorLabel">Autor e coordenação:</strong> <span data-i18n="about.author">Sandro Laudares</span></p>
         <p><strong data-i18n="about.contactLabel">Contato:</strong> <a href="mailto:Laudares@pucminas.br">Laudares@pucminas.br</a></p>
         <p data-i18n="about.affiliation">Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas</p>
-        <p data-i18n="about.version">Versão 2.3.0 — GeoCAD Civil + Topo + Canais + BIM</p>
+        <p data-i18n="about.version">Versão 2.3.1 — GeoCAD Civil + Topo + Canais + BIM</p>
         <p data-i18n="about.license">Licença MIT</p>
         <p><a href="https://github.com/sandrolaudares/geocad-civil">https://github.com/sandrolaudares/geocad-civil</a></p>
         <h3 data-i18n="credits.title">Créditos de terceiros</h3>
-        <p data-i18n="credits.lead">GeoCAD Civil v2.3.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
+        <p data-i18n="credits.lead">GeoCAD Civil v2.3.1 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
         <p data-i18n="credits.hydro">O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
         <p data-i18n="credits.license">O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate las (MIT) e o crate laz (Apache-2.0). COG/GeoTIFF usa geotiff.js (MIT), COPC usa copc (MIT) e laz-perf (Apache-2.0), e a reprojeção usa proj4js (MIT).</p>
         <p><span data-i18n="credits.refs">Referências:</span> <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>

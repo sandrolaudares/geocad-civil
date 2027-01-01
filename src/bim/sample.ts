@@ -1,3 +1,4 @@
+import { displaySensorName } from "./names";
 import type { TwinSensor } from "./twin";
 
 export function sampleTwinSensors(origin: { x: number; y: number; z: number }): TwinSensor[] {
@@ -11,7 +12,7 @@ export function sampleTwinSensors(origin: { x: number; y: number; z: number }): 
   return [
     {
       id: "WL-01",
-      name: "Nível do canal",
+      name: displaySensorName("WL-01", "Nível do canal"),
       kind: "nivel",
       unit: "m",
       elementId: null,
@@ -26,7 +27,7 @@ export function sampleTwinSensors(origin: { x: number; y: number; z: number }): 
     },
     {
       id: "Q-01",
-      name: "Vazão da casa de bombas",
+      name: displaySensorName("Q-01", "Vazão da casa de bombas"),
       kind: "vazao",
       unit: "m³/s",
       elementId: null,
@@ -41,7 +42,7 @@ export function sampleTwinSensors(origin: { x: number; y: number; z: number }): 
     },
     {
       id: "RN-01",
-      name: "Chuva acumulada",
+      name: displaySensorName("RN-01", "Chuva acumulada"),
       kind: "chuva",
       unit: "mm",
       elementId: null,
@@ -56,7 +57,7 @@ export function sampleTwinSensors(origin: { x: number; y: number; z: number }): 
     },
     {
       id: "ST-01",
-      name: "Recalque da laje",
+      name: displaySensorName("ST-01", "Recalque da laje"),
       kind: "recalque",
       unit: "mm",
       elementId: null,

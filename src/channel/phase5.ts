@@ -4,6 +4,7 @@ import { exportDwg } from "../io/dwg";
 import { buildPdfPages, pdfLine, pdfPolyline, pdfRect, pdfText, type PdfPage } from "../io/pdf";
 import type { Entity, Project, XY, XYZ } from "../types";
 import { uid } from "../types";
+import { liningLabel } from "../bim/names";
 import { runOpenChannel, type ChannelResult } from "./engine";
 
 export interface ChannelOverlay {
@@ -567,10 +568,10 @@ function reportPdf(): Uint8Array {
     `IDF i = K T^a / (t+b)^c    K=${result.idf.k}  a=${result.idf.a}  b=${result.idf.b}  c=${result.idf.c}  T=${result.idf.returnPeriod}`,
     `${t("channel.intensity")}: ${fmt(result.idf.intensityMmH, 2)} mm/h`,
     `${t("channel.peak")}: ${fmt(result.peak.qPeak, 3)} m³/s    ${methodLabel(result.peak.method)}`,
-    result.peak.reason,
-    `C=${fmt(result.peak.c, 3)}  CN=${fmt(result.peak.cn, 1)}  Qracional=${fmt(result.peak.qRational, 3)}  Qmod=${fmt(result.peak.qModified, 3)}  Qscs=${fmt(result.peak.qScs, 3)}`,
+    methodChoiceLine(result.catchment.areaKm2, result.peak),
+    `C=${fmt(result.peak.c, 3)}  CN=${fmt(result.peak.cn, 1)}  Qrational=${fmt(result.peak.qRational, 3)}  Qmod=${fmt(result.peak.qModified, 3)}  Qscs=${fmt(result.peak.qScs, 3)}`,
     `${t("channel.yn")}: ${fmt(result.channel.yn, 3)} m  ${t("channel.yc")}: ${fmt(result.channel.yc, 3)} m  V=${fmt(result.channel.velocity, 2)} m/s  Fr=${fmt(result.channel.froude, 2)}  τ=${fmt(result.channel.tau, 1)} Pa`,
-    `${t("channel.freeboard")}: ${fmt(result.channel.freeboard, 2)} m  ${t("channel.lining")}: ${result.channel.lining}  n=${fmt(result.channel.n, 3)}`,
+    `${t("channel.freeboard")}: ${fmt(result.channel.freeboard, 2)} m  ${t("channel.lining")}: ${liningLabel(result.channel.lining)}  n=${fmt(result.channel.n, 3)}`,
     `${t("channel.cut")}: ${fmt(result.earthwork.cutM3, 1)} m³  ${t("channel.fill")}: ${fmt(result.earthwork.fillM3, 1)} m³`,
   ];
   lines.forEach((line, i) => page1.push(pdfText(36, 500 - i * 16, 9, line)));

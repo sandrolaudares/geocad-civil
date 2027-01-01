@@ -16,6 +16,15 @@ function normalize(value: string | null | undefined): Lang | null {
   return null;
 }
 
+function browserLang(): Lang {
+  const list = [...(navigator.languages ?? []), navigator.language].filter(Boolean);
+  for (const item of list) {
+    const lang = normalize(item);
+    if (lang === "pt") return "pt";
+  }
+  return list.length ? "en" : "pt";
+}
+
 export function detectLang(): Lang {
   const params = new URLSearchParams(window.location.search);
   const fromUrl = normalize(params.get("lang"));
@@ -26,7 +35,7 @@ export function detectLang(): Lang {
   } catch {
     /* private mode */
   }
-  return "pt";
+  return browserLang();
 }
 
 export function getLang(): Lang {

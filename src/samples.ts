@@ -649,8 +649,8 @@ export function canalDrenagemSeed(): { outlet: XY; axis: XY[] } {
   };
 }
 
-export function pointsToCsv(points: SurveyPoint[]): string {
-  const rows = ["id,X,Y,Z,descricao"];
+export function pointsToCsv(points: SurveyPoint[], lang: "pt" | "en" = "pt"): string {
+  const rows = [lang === "en" ? "id,X,Y,Z,description" : "id,X,Y,Z,descricao"];
   for (const p of points) {
     rows.push(`${p.id},${p.x},${p.y},${p.z},${p.desc}`);
   }

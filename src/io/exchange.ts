@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { t } from "../i18n";
+import { getLang, t } from "../i18n";
 import type { ContourLine, Entity, Project, SurveyPoint, TinResult, XY } from "../types";
 import { closedRing, defaultLayers, uid } from "../types";
 
@@ -571,7 +571,7 @@ export function ensureLayers(project: Project): void {
 }
 
 export function memorialCsv(vertices: XY[], sides: { length: number; azimuth: number }[]): string {
-  const rows = ["vertice,X,Y,lado_m,azimute_graus"];
+  const rows = [getLang() === "en" ? "vertex,X,Y,side_m,azimuth_deg" : "vertice,X,Y,lado_m,azimute_graus"];
   for (let i = 0; i < vertices.length; i++) {
     const side = sides[i];
     rows.push(`${i + 1},${vertices[i].x},${vertices[i].y},${side?.length ?? ""},${side?.azimuth ?? ""}`);
