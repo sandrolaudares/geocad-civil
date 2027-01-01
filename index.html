@@ -33,7 +33,7 @@
           <span class="mark" aria-hidden="true"></span>
           <div>
             <strong>GeoCAD Civil</strong>
-            <span data-i18n="brand.tag">CAD + Civil + Topo no navegador, integrado ao QGIS · v2.2.0</span>
+            <span data-i18n="brand.tag">CAD + Civil + Topo no navegador, integrado ao QGIS · v2.2.1</span>
           </div>
         </div>
         <div class="top-end">
@@ -279,8 +279,8 @@
               <label><span data-i18n="channel.freeboard">Borda livre</span> <input id="ch-fb" type="number" step="0.05" value="0.30" /> m</label>
               <label><span data-i18n="channel.size">Dimensionar</span>
                 <select id="ch-size">
+                  <option value="depth" data-i18n="channel.size.depth" selected>Profundidade normal para Q</option>
                   <option value="width" data-i18n="channel.size.width">Largura para Q e profundidade alvo</option>
-                  <option value="depth" data-i18n="channel.size.depth">Profundidade normal para Q</option>
                   <option value="none" data-i18n="channel.size.none">Manter geometria</option>
                 </select>
               </label>
@@ -543,7 +543,7 @@
           </form>
         </div>
       </footer>
-      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.2.0</p>
+      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.2.1</p>
     </div>
     <div id="sheet-backdrop" class="sheet-backdrop compact-only" hidden></div>
 
@@ -619,11 +619,11 @@
         <p><strong data-i18n="about.authorLabel">Autor e coordenação:</strong> <span data-i18n="about.author">Sandro Laudares</span></p>
         <p><strong data-i18n="about.contactLabel">Contato:</strong> <a href="mailto:Laudares@pucminas.br">Laudares@pucminas.br</a></p>
         <p data-i18n="about.affiliation">Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas</p>
-        <p data-i18n="about.version">Versão 2.2.0 — GeoCAD Civil + Topo + Canais</p>
+        <p data-i18n="about.version">Versão 2.2.1 — GeoCAD Civil + Topo + Canais</p>
         <p data-i18n="about.license">Licença MIT</p>
         <p><a href="https://github.com/sandrolaudares/geocad-civil">https://github.com/sandrolaudares/geocad-civil</a></p>
         <h3 data-i18n="credits.title">Créditos de terceiros</h3>
-        <p data-i18n="credits.lead">GeoCAD Civil v2.2.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
+        <p data-i18n="credits.lead">GeoCAD Civil v2.2.1 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
         <p data-i18n="credits.hydro">O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
         <p data-i18n="credits.license">O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate las (MIT) e o crate laz (Apache-2.0). COG/GeoTIFF usa geotiff.js (MIT), COPC usa copc (MIT) e laz-perf (Apache-2.0), e a reprojeção usa proj4js (MIT).</p>
         <p><span data-i18n="credits.refs">Referências:</span> <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>

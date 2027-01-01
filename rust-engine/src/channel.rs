@@ -265,7 +265,7 @@ pub fn size_width(kind_base: &SectionKind, q: f64, n: f64, slope: f64, y_target:
     if y_target <= 0.0 {
         return Err("profundidade alvo deve ser positiva".into());
     }
-    let mut lo = 0.05;
+    let mut lo = 0.40;
     let mut hi = 40.0;
     for _ in 0..50 {
         let mid = 0.5 * (lo + hi);
@@ -660,30 +660,63 @@ fn mask_ring(dem: &Dem, mask: &[bool]) -> Vec<Xy> {
     best
 }
 
-fn longest_path(dem: &Dem, z: &[f64], dir: &[Option<usize>], mask: &[bool], outlet: usize) -> (Vec<Xy>, f64, f64, f64) {
+fn step_distance(dem: &Dem, a: usize, b: usize) -> f64 {
+    let (c1, r1) = (a % dem.width, a / dem.width);
+    let (c2, r2) = (b % dem.width, b / dem.width);
+    if c1 != c2 && r1 != r2 {
+        dem.cell * std::f64::consts::SQRT_2
+    } else {
+        dem.cell
+    }
+}
+
+fn flow_length_to_outlet(dem: &Dem, dir: &[Option<usize>], mask: &[bool], outlet: usize) -> Vec<f64> {
     let n = dir.len();
-    let mut length = vec![0.0; n];
-    let mut order: Vec<usize> = (0..n).filter(|&i| mask[i]).collect();
-    order.sort_by(|&a, &b| z[b].partial_cmp(&z[a]).unwrap_or(std::cmp::Ordering::Equal));
-    for i in order {
-        if let Some(j) = dir[i] {
-            if mask[j] {
-                let (c1, r1) = (i % dem.width, i / dem.width);
-                let (c2, r2) = (j % dem.width, j / dem.width);
-                let dist = if c1 != c2 && r1 != r2 { dem.cell * std::f64::consts::SQRT_2 } else { dem.cell };
-                length[j] = f64::max(length[j], length[i] + dist);
+    let mut length = vec![f64::NAN; n];
+    length[outlet] = 0.0;
+    for start in 0..n {
+        if !mask[start] || length[start].is_finite() {
+            continue;
+        }
+        let mut chain = Vec::new();
+        let mut cur = start;
+        let mut guard = 0;
+        while mask[cur] && !length[cur].is_finite() {
+            chain.push(cur);
+            let Some(next) = dir[cur] else { break };
+            if !mask[next] {
+                break;
+            }
+            cur = next;
+            guard += 1;
+            if guard > n {
+                break;
             }
         }
+        let mut acc = if length[cur].is_finite() { length[cur] } else { 0.0 };
+        for &cell in chain.iter().rev() {
+            if let Some(next) = dir[cell] {
+                if mask[next] {
+                    acc += step_distance(dem, cell, next);
+                }
+            }
+            length[cell] = acc;
+        }
     }
+    length
+}
+
+fn longest_path(dem: &Dem, z: &[f64], dir: &[Option<usize>], mask: &[bool], outlet: usize) -> (Vec<Xy>, f64, f64, f64) {
+    let n = dir.len();
+    let length = flow_length_to_outlet(dem, dir, mask, outlet);
     let mut head = outlet;
     let mut best = 0.0;
     for i in 0..n {
-        if mask[i] && length[i] >= best {
+        if mask[i] && length[i].is_finite() && length[i] > best {
             best = length[i];
             head = i;
         }
     }
-    // Walk downstream from the head with the longest remaining path.
     let mut path = Vec::new();
     let mut cur = head;
     let mut guard = 0;
@@ -695,6 +728,9 @@ fn longest_path(dem: &Dem, z: &[f64], dir: &[Option<usize>], mask: &[bool], outl
             break;
         }
         let Some(next) = dir[cur] else { break };
+        if !mask[next] {
+            break;
+        }
         cur = next;
         guard += 1;
         if guard > n {
@@ -707,7 +743,7 @@ fn longest_path(dem: &Dem, z: &[f64], dir: &[Option<usize>], mask: &[bool], outl
     }
     let z_head = z[head];
     let z_out = z[outlet];
-    (path, plan.max(dem.cell), (z_head - z_out).max(0.0), z_head)
+    (path, plan, (z_head - z_out).max(0.0), z_head)
 }
 
 fn polygon_area(ring: &[Xy]) -> f64 {
@@ -879,8 +915,10 @@ fn section_area_cut(kind: &SectionKind, y_bank: f64, invert: f64, ground: &[(f64
     template.push((-half - y_bank * cut_slope, invert + y_bank));
     match kind {
         SectionKind::Trapezoidal { b, z } => {
-            template.push((-b / 2.0 - z * 0.0, invert));
+            template.push((-b / 2.0 - z * y_bank, invert + y_bank));
+            template.push((-b / 2.0, invert));
             template.push((b / 2.0, invert));
+            template.push((b / 2.0 + z * y_bank, invert + y_bank));
         }
         SectionKind::Rectangular { b } => {
             template.push((-b / 2.0, invert + y_bank));
@@ -1122,7 +1160,10 @@ fn channel_inner(body: &str) -> Result<Value, String> {
         let ring = mask_ring(&dem, &mask);
         catch_cells = catchment_cells(&dem, &mask);
         let area = count as f64 * dem.cell * dem.cell;
-        let (path, length, drop, _) = longest_path(&dem, &filled, &dir, &mask, cell);
+        let (path, length, drop, _) = longest_path(&dem, &dem.z, &dir, &mask, cell);
+        if length < dem.cell || drop <= 0.0 {
+            return Err("o talvegue da bacia não tem comprimento ou desnível suficientes".into());
+        }
         let mut sum = 0.0;
         for (i, m) in mask.iter().enumerate() {
             if *m {
@@ -1136,7 +1177,10 @@ fn channel_inner(body: &str) -> Result<Value, String> {
     };
 
     let area_km2 = area_m2 / 1_000_000.0;
-    let slope = if length_m > 0.0 { (drop_m / length_m).max(1e-5) } else { 1e-5 };
+    if length_m <= 0.0 || drop_m <= 0.0 {
+        return Err("comprimento do talvegue e desnível devem ser positivos".into());
+    }
+    let slope = drop_m / length_m;
     let giandotti_h = (mean_z - outlet_z).max(drop_m).max(0.05);
     let tc_kirpich = kirpich_min(length_m, slope)?;
     let tc_cal = california_min(length_m, drop_m.max(0.05))?;
@@ -1259,7 +1303,7 @@ fn channel_inner(body: &str) -> Result<Value, String> {
         let nx = -hdg.sin();
         let ny = hdg.cos();
         let mut ground = Vec::new();
-        for s in -8..=8 {
+        for s in -16..=16 {
             let off = s as f64 * 0.75;
             let x = p.x + nx * off;
             let y = p.y + ny * off;
@@ -1476,10 +1520,48 @@ mod tests {
         let v: Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(v["ok"], true, "{}", v["error"]);
         assert!(v["catchment"]["areaM2"].as_f64().unwrap() > 1000.0);
+        assert!(v["catchment"]["lengthM"].as_f64().unwrap() > 150.0, "talvegue {}", v["catchment"]["lengthM"]);
+        assert!(v["catchment"]["dropM"].as_f64().unwrap() > 2.0, "desnível {}", v["catchment"]["dropM"]);
+        assert!(v["catchment"]["slope"].as_f64().unwrap() > 0.005, "declividade {}", v["catchment"]["slope"]);
         assert!(v["peak"]["qPeak"].as_f64().unwrap() > 0.0);
         assert!(v["channel"]["yn"].as_f64().unwrap() > 0.1);
         assert!(v["sections"].as_array().unwrap().len() > 3);
         assert!(v["earthwork"]["cutM3"].as_f64().unwrap() >= 0.0);
+    }
+
+    #[test]
+    fn flow_path_length_and_drop_follow_the_valley() {
+        let mut points = Vec::new();
+        for i in 0..25 {
+            for j in 0..21 {
+                let x = i as f64 * 10.0;
+                let y = j as f64 * 10.0;
+                let z = 90.0 + 0.05 * y + 0.02 * (x - 120.0).abs();
+                points.push(json!({"x": x, "y": y, "z": z}));
+            }
+        }
+        let body = json!({
+            "points": points,
+            "cell": 10.0,
+            "outlet": {"x": 120.0, "y": 10.0},
+            "axis": [{"x": 120.0, "y": 180.0}, {"x": 120.0, "y": 10.0}],
+            "section": "trapezoidal",
+            "b": 1.0,
+            "z_side": 1.0,
+            "lining": "grama",
+            "size_mode": "none",
+            "station_step": 20.0
+        });
+        let raw = api_channel(&body.to_string());
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["ok"], true, "{}", v["error"]);
+        let length = v["catchment"]["lengthM"].as_f64().unwrap();
+        let drop = v["catchment"]["dropM"].as_f64().unwrap();
+        let slope = v["catchment"]["slope"].as_f64().unwrap();
+        assert!(length > 140.0 && length < 360.0, "L {length}");
+        assert!(drop > 6.0 && drop < 14.0, "H {drop}");
+        assert!((slope - drop / length).abs() < 1e-9, "S {slope}");
+        assert!(v["tc"]["kirpich"].as_f64().unwrap() > 1.0);
     }
 
     #[test]

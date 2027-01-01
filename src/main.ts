@@ -805,6 +805,12 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | 
   if (kind === "canal") {
     step = 12;
     applyChannelSeed(canalDrenagemSeed());
+    const sizeMode = document.querySelector<HTMLSelectElement>("#ch-size");
+    const lining = document.querySelector<HTMLSelectElement>("#ch-lining");
+    const width = document.querySelector<HTMLInputElement>("#ch-b");
+    if (sizeMode) sizeMode.value = "depth";
+    if (lining) lining.value = "concreto";
+    if (width) width.value = "1.80";
     computeChannel(false)
       .then(() => {
         renderAll();

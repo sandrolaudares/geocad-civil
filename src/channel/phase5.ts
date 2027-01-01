@@ -207,8 +207,10 @@ export async function computeChannel(showToast = true): Promise<ChannelResult> {
   if (!outlet && axis.length < 2 && !(host.selectedPolygon()?.length)) {
     throw new Error(t("channel.needOutlet"));
   }
+  const firstRun = !result;
   result = await runOpenChannel(payload());
-  sectionIndex = Math.min(sectionIndex, Math.max(0, result.sections.length - 1));
+  if (firstRun) sectionIndex = Math.floor(result.sections.length / 2);
+  else sectionIndex = Math.min(sectionIndex, Math.max(0, result.sections.length - 1));
   syncChannelEntities();
   syncChannelPanel();
   const panel = document.getElementById("channel-panel");
@@ -230,6 +232,33 @@ function methodLabel(method: string): string {
   if (method === "modified") return t("channel.method.modified");
   if (method === "scs") return t("channel.method.scs");
   return t("channel.method.rational");
+}
+
+function methodChoiceLine(areaKm2: number, peak: ChannelResult["peak"]): string {
+  const limit = peak.limitKm2;
+  const cmp = areaKm2 <= limit ? "≤" : ">";
+  const key = areaKm2 <= limit ? "channel.methodBelow" : "channel.methodAbove";
+  return t(key, {
+    area: fmt(areaKm2, 3),
+    cmp,
+    limit: fmt(limit, 2),
+    method: methodLabel(peak.method),
+  });
+}
+
+function checkMark(ok: boolean): string {
+  return ok ? t("channel.checkOk") : t("channel.checkNok");
+}
+
+function channelCheckLine(h: ChannelResult["channel"]): string {
+  const vOk = h.velocityOk;
+  const frOk = h.froudeOk;
+  const tauOk = h.tau > 0;
+  return [
+    `V <strong>${fmt(h.velocity, 2)} m/s</strong> / ${fmt(h.permissibleVelocity, 2)} m/s · ${checkMark(vOk)}`,
+    `Fr <strong>${fmt(h.froude, 2)}</strong> · ${checkMark(frOk)}`,
+    `τ <strong>${fmt(h.tau, 1)} Pa</strong> · ${checkMark(tauOk)}`,
+  ].join("<br />");
 }
 
 function syncChannelEntities(): void {
@@ -291,11 +320,10 @@ export function syncChannelPanel(): void {
     `${t("channel.length")} <strong>${fmt(c.lengthM, 1)} m</strong> · ${t("channel.slope")} <strong>${fmt(c.slope * 100, 2)} %</strong>`,
     `${t("channel.drop")} <strong>${fmt(c.dropM, 2)} m</strong>`,
     `${t("channel.tc")} <strong>${fmt(result.tc.minutes, 1)} min</strong> (${result.tc.method})`,
-    `${t("channel.intensity")} <strong>${fmt(result.idf.intensityMmH, 1)} mm/h</strong>`,
-    `${t("channel.peak")} <strong>${fmt(p.qPeak, 3)} m³/s</strong> · ${methodLabel(p.method)}`,
-    `<span class="hint">${p.reason}</span>`,
-    `${t("channel.yn")} <strong>${fmt(h.yn, 3)} m</strong> · ${t("channel.yc")} <strong>${fmt(h.yc, 3)} m</strong>`,
-    `V <strong>${fmt(h.velocity, 2)} m/s</strong> · Fr <strong>${fmt(h.froude, 2)}</strong> · τ <strong>${fmt(h.tau, 1)} Pa</strong>`,
+    methodChoiceLine(c.areaKm2, p),
+    `C <strong>${fmt(p.c, 3)}</strong> · i <strong>${fmt(result.idf.intensityMmH, 1)} mm/h</strong> · Q <strong>${fmt(p.qPeak, 3)} m³/s</strong>`,
+    `${t("channel.yn")} <strong>${fmt(h.yn, 3)} m</strong> · ${t("channel.yc")} <strong>${fmt(h.yc, 3)} m</strong> · b <strong>${fmt(h.b, 2)} m</strong>`,
+    channelCheckLine(h),
     `${t("channel.cut")} <strong>${fmt(result.earthwork.cutM3, 1)} m³</strong> · ${t("channel.fill")} <strong>${fmt(result.earthwork.fillM3, 1)} m³</strong>`,
     `<span class="hint">${t("channel.idfWarn")}</span>`,
   ].join("<br />");
@@ -350,59 +378,120 @@ function drawProfile(): void {
   stroke("water", "#2f7eb5", true);
 }
 
+function groundAt(terrain: { offset: number; z: number }[], offset: number): number {
+  if (!terrain.length) return 0;
+  if (offset <= terrain[0].offset) return terrain[0].z;
+  if (offset >= terrain[terrain.length - 1].offset) return terrain[terrain.length - 1].z;
+  for (let i = 0; i < terrain.length - 1; i++) {
+    const a = terrain[i];
+    const b = terrain[i + 1];
+    if (offset >= a.offset && offset <= b.offset) {
+      const t = (offset - a.offset) / ((b.offset - a.offset) || 1);
+      return a.z + t * (b.z - a.z);
+    }
+  }
+  return terrain[terrain.length - 1].z;
+}
+
 function drawSection(): void {
   const canvas = document.querySelector<HTMLCanvasElement>("#channel-section");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const w = canvas.clientWidth || 640;
-  const h = canvas.clientHeight || 180;
+  const h = canvas.clientHeight || 210;
   canvas.width = w;
   canvas.height = h;
   ctx.fillStyle = "#f7f4ee";
   ctx.fillRect(0, 0, w, h);
   const sec = result?.sections[sectionIndex];
   if (!sec || !result) return;
-  const xs = [...sec.terrain.map((p) => p.offset), ...sec.template.map((p) => p.offset)];
-  const zs = [...sec.terrain.map((p) => p.z), ...sec.template.map((p) => p.z), sec.water];
+
+  const ch = result.channel;
+  const yn = ch.yn;
+  const fb = ch.freeboard;
+  const b = Math.max(ch.b, 0.2);
+  const zSide = Math.max(ch.zSide, 0);
+  const bank = yn + fb;
+  const invert = sec.invert;
+  const crest = invert + bank;
+  const water = invert + yn;
+  const bedHalf = ch.section === "triangular" ? 0 : b / 2;
+  const crestHalf = ch.section === "triangular" ? zSide * bank : bedHalf + zSide * bank;
+  const cut = 1;
+  const leftCrest = -crestHalf;
+  const rightCrest = crestHalf;
+  const leftToe = leftCrest - Math.max(0, groundAt(sec.terrain, leftCrest) - crest) * cut;
+  const rightToe = rightCrest + Math.max(0, groundAt(sec.terrain, rightCrest) - crest) * cut;
+
+  const design = [
+    { offset: sec.terrain[0]?.offset ?? leftToe - 2, z: groundAt(sec.terrain, sec.terrain[0]?.offset ?? leftToe - 2) },
+    { offset: leftToe, z: groundAt(sec.terrain, leftToe) },
+    { offset: leftCrest, z: crest },
+    { offset: -bedHalf, z: invert },
+    { offset: bedHalf, z: invert },
+    { offset: rightCrest, z: crest },
+    { offset: rightToe, z: groundAt(sec.terrain, rightToe) },
+    { offset: sec.terrain[sec.terrain.length - 1]?.offset ?? rightToe + 2, z: groundAt(sec.terrain, sec.terrain[sec.terrain.length - 1]?.offset ?? rightToe + 2) },
+  ];
+
+  const xs = [...sec.terrain.map((p) => p.offset), ...design.map((p) => p.offset)];
+  const zs = [...sec.terrain.map((p) => p.z), invert, water, crest, sec.ground];
   const minX = Math.min(...xs) - 0.4;
   const maxX = Math.max(...xs) + 0.4;
-  const minZ = Math.min(...zs) - 0.3;
-  const maxZ = Math.max(...zs) + 0.3;
-  const xOf = (x: number) => 36 + ((x - minX) / (maxX - minX || 1)) * (w - 52);
-  const yOf = (z: number) => h - 22 - ((z - minZ) / (maxZ - minZ || 1)) * (h - 36);
-  ctx.strokeStyle = "#6d4c32";
+  const minZ = Math.min(...zs) - 0.25;
+  const maxZ = Math.max(...zs) + 0.35;
+  const xOf = (x: number) => 42 + ((x - minX) / (maxX - minX || 1)) * (w - 58);
+  const yOf = (z: number) => h - 26 - ((z - minZ) / (maxZ - minZ || 1)) * (h - 58);
+
+  ctx.strokeStyle = "#8a5a2b";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   sec.terrain.forEach((p, i) => (i ? ctx.lineTo(xOf(p.offset), yOf(p.z)) : ctx.moveTo(xOf(p.offset), yOf(p.z))));
   ctx.stroke();
-  const yn = result.channel.yn;
-  const b = result.channel.b;
-  const z = result.channel.zSide;
-  const waterHalf = result.channel.section === "triangular" ? z * yn : b / 2 + z * yn;
-  const bedHalf = result.channel.section === "triangular" ? 0 : b / 2;
-  ctx.fillStyle = "rgba(47, 126, 181, 0.40)";
+
+  const waterHalf = ch.section === "triangular" ? zSide * yn : bedHalf + zSide * yn;
+  ctx.fillStyle = "rgba(47, 126, 181, 0.45)";
   ctx.beginPath();
-  ctx.moveTo(xOf(-waterHalf), yOf(sec.water));
-  ctx.lineTo(xOf(-bedHalf), yOf(sec.invert));
-  ctx.lineTo(xOf(bedHalf), yOf(sec.invert));
-  ctx.lineTo(xOf(waterHalf), yOf(sec.water));
+  ctx.moveTo(xOf(-waterHalf), yOf(water));
+  ctx.lineTo(xOf(-bedHalf), yOf(invert));
+  ctx.lineTo(xOf(bedHalf), yOf(invert));
+  ctx.lineTo(xOf(waterHalf), yOf(water));
   ctx.closePath();
   ctx.fill();
+
+  ctx.strokeStyle = "#1d4e89";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  design.forEach((p, i) => (i ? ctx.lineTo(xOf(p.offset), yOf(p.z)) : ctx.moveTo(xOf(p.offset), yOf(p.z))));
+  ctx.stroke();
+
   ctx.strokeStyle = "#1d6fa5";
   ctx.setLineDash([5, 3]);
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(xOf(-waterHalf), yOf(sec.water));
-  ctx.lineTo(xOf(waterHalf), yOf(sec.water));
+  ctx.moveTo(xOf(-waterHalf), yOf(water));
+  ctx.lineTo(xOf(waterHalf), yOf(water));
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.strokeStyle = "#1d4e89";
-  ctx.lineWidth = 2;
+
+  ctx.strokeStyle = "#0f6e56";
   ctx.beginPath();
-  sec.template.forEach((p, i) => (i ? ctx.lineTo(xOf(p.offset), yOf(p.z)) : ctx.moveTo(xOf(p.offset), yOf(p.z))));
+  ctx.moveTo(xOf(rightCrest + 0.15), yOf(water));
+  ctx.lineTo(xOf(rightCrest + 0.15), yOf(crest));
   ctx.stroke();
+
   ctx.fillStyle = "#1d3b34";
-  ctx.font = "11px Outfit, sans-serif";
-  ctx.fillText(`${t("channel.water")} ${fmt(sec.water, 2)} m · yn ${fmt(result.channel.yn, 2)} m`, 40, 16);
+  ctx.font = "12px Outfit, sans-serif";
+  ctx.fillText(
+    `b ${fmt(b, 2)} m    y ${fmt(yn, 2)} m    z ${fmt(zSide, 2)}    ${t("channel.freeboard")} ${fmt(fb, 2)} m`,
+    42,
+    18,
+  );
+  ctx.fillStyle = "#1d6fa5";
+  ctx.fillText(`${t("channel.water")} ${fmt(water, 2)} m`, xOf(-waterHalf), yOf(water) - 6);
+  ctx.fillStyle = "#0f6e56";
+  ctx.fillText(`FB ${fmt(fb, 2)} m`, xOf(rightCrest) + 8, (yOf(water) + yOf(crest)) / 2);
 }
 
 function csvSections(): string {

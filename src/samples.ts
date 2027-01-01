@@ -562,9 +562,21 @@ export function baciasAninhadas(): Project {
 }
 
 function canalZ(x: number, y: number, x0: number, y0: number): number {
-  const dx = x - (x0 + 280);
-  const dy = y - y0;
-  return 812 + 0.042 * dy + 0.020 * Math.abs(dx) + 0.35 * Math.sin(dx / 90) + 0.18 * Math.cos(dy / 70);
+  const cx = x0 + 288;
+  const outletY = y0 + 36;
+  const dx = x - cx;
+  const up = y - outletY;
+  const head = 390;
+  let half = 0;
+  if (up >= 0 && up <= head) {
+    half = 36 + 132 * Math.sin((Math.PI * up) / head) ** 0.72;
+  }
+  if (up >= -8 && up <= head && Math.abs(dx) <= half) {
+    return 815 + 0.028 * Math.max(up, 0) + 0.032 * Math.abs(dx) + 0.25 * Math.sin(dx / 55);
+  }
+  const divide = Math.max(half, 24);
+  const away = Math.max(0, Math.abs(dx) - divide) + Math.max(0, -up) + Math.max(0, up - head);
+  return 828 + 0.018 * away - 0.01 * Math.max(up, 0);
 }
 
 export function canalDrenagemExemplo(): Project {
@@ -586,27 +598,17 @@ export function canalDrenagemExemplo(): Project {
       n++;
     }
   }
-  const axis = line(
-    "CANAL",
-    [
-      { x: x0 + 280, y: y0 + 400 },
-      { x: x0 + 278, y: y0 + 280 },
-      { x: x0 + 282, y: y0 + 150 },
-      { x: x0 + 280, y: y0 + 8 },
-    ],
-    "Eixo do canal",
-  );
   return {
     name: "Canal de drenagem — bacia exemplo",
     crs: "EPSG:31983",
     layers: defaultLayers(),
-    entities: [axis],
+    entities: [],
     points,
     stationStep: 20,
     contourInterval: 1,
     plateauZ: null,
     plateauId: null,
-    alignmentId: axis.id,
+    alignmentId: null,
     grade: [],
     corridorId: null,
     road: defaultRoad(),
@@ -634,13 +636,8 @@ export function canalDrenagemSeed(): { outlet: XY; axis: XY[] } {
   const x0 = 612140;
   const y0 = 7798120;
   return {
-    outlet: { x: x0 + 280, y: y0 + 8 },
-    axis: [
-      { x: x0 + 280, y: y0 + 400 },
-      { x: x0 + 278, y: y0 + 280 },
-      { x: x0 + 282, y: y0 + 150 },
-      { x: x0 + 280, y: y0 + 8 },
-    ],
+    outlet: { x: x0 + 288, y: y0 + 36 },
+    axis: [],
   };
 }
 
