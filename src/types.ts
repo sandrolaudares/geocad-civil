@@ -346,8 +346,16 @@ export const CRS_OPTIONS: { id: string; label: string }[] = [
   { id: "EPSG:31984", label: "SIRGAS 2000 / UTM 24S" },
   { id: "EPSG:31981", label: "SIRGAS 2000 / UTM 21S" },
   { id: "EPSG:31985", label: "SIRGAS 2000 / UTM 25S" },
+  { id: "EPSG:31980", label: "SIRGAS 2000 / UTM 20N" },
+  { id: "EPSG:31979", label: "SIRGAS 2000 / UTM 19N" },
+  { id: "EPSG:31978", label: "SIRGAS 2000 / UTM 18N" },
   { id: "EPSG:4326", label: "WGS 84 (graus)" },
+  { id: "EPSG:3857", label: "WGS 84 / Web Mercator" },
 ];
+
+export function ensureCrsOption(id: string, label = id): void {
+  if (!CRS_OPTIONS.some((c) => c.id === id)) CRS_OPTIONS.push({ id, label });
+}
 
 export function defaultLayers(): Layer[] {
   return [

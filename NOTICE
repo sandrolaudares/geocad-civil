@@ -27,6 +27,26 @@ laz
   Licença: Apache-2.0
   Uso: descompressão LAZ, dependência do crate las.
 
+geotiff.js
+  Licença: MIT
+  Fonte: https://github.com/geotiffjs/geotiff.js
+  Uso: leitura de GeoTIFF e Cloud Optimized GeoTIFF no navegador.
+
+copc.js
+  Licença: MIT
+  Fonte: https://github.com/connormanning/copc.js
+  Uso: leitura de Cloud Optimized Point Cloud, inclusive por HTTP Range.
+
+laz-perf
+  Licença: Apache-2.0
+  Fonte: https://github.com/hobuinc/laz-perf
+  Uso: descompressão LAZ/COPC em WebAssembly, dependência de copc.js.
+
+proj4js
+  Licença: MIT
+  Fonte: https://github.com/proj4js/proj4js
+  Uso: reprojeção de coordenadas entre o SRC do arquivo e o SRC do projeto.
+
 A delineação por níveis também se apoia em:
   Wu, Q., Lane, C. R., Wang, L., Vanderhoof, M. K., Christensen, J. R.,
   e Liu, H. (2019). Efficient delineation of nested depression hierarchy

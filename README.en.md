@@ -21,7 +21,7 @@ Geometry and earthwork calculations are written in Rust and compiled to WebAssem
 - Alignment and longitudinal profile, with stations and design grade.
 - Cut and fill volumes.
 - 3D terrain view with orbit, zoom and vertical exaggeration.
-- Import of GeoJSON, DXF, CSV and DWG. Export of GeoJSON, DXF, DWG, sheet PDF and a QGIS package.
+- Import of GeoJSON, DXF, CSV, DWG, GeoTIFF/COG and COPC, from a local file or an HTTPS URL. Export of GeoJSON, DXF, DWG, sheet PDF and a QGIS package.
 - DWG reading and writing use the MIT `acad-ts` library in the browser. Exchange DXF for AutoCAD and Civil 3D is also written as R2010/R2018.
 
 ### Phase 2 — Road design
@@ -45,7 +45,9 @@ Geometry and earthwork calculations are written in Rust and compiled to WebAssem
 - Fill-Spill-Merge routing between depressions and the outlet.
 - Hydro-conditioning: depression filling, breaching, and culvert burning at drainage crossings.
 - Ponding after pad grading.
-- Import of LAS/LAZ (COPC when the file can be read as LAZ) and ESRI ASCII DEM.
+- Import of LAS/LAZ, COPC (hierarchy and LOD) and ESRI ASCII DEM.
+- GeoTIFF and Cloud Optimized GeoTIFF: an elevation DEM becomes terrain, TIN, contours and hydrology; RGB imagery becomes a georeferenced plan underlay. Placement comes from the file tags (ModelTiepoint, ModelPixelScale, ModelTransformation and GeoKeys), with no world file. A URL uses HTTP Range requests and picks a suitable overview. Compressions read: uncompressed, Deflate, LZW and JPEG.
+- Local or remote COPC: reads the COPC VLR and hierarchy, loads nodes up to a point budget, and uses ground class 2 when it is present. The CRS comes from WKT or GeoKeys.
 
 The algorithms follow the approach of Qiusheng Wu's open lidar-rs project (<https://github.com/opengeos/lidar-rs>, crate `lidar` at <https://crates.io/crates/lidar>, documentation at <https://lidar-rs.opengeos.org>) and the paper by Wu, Lane, Prenger and Zhang, *Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation* (EarthArXiv, DOI 10.31223/X5PN9K). The lidar-rs source is MIT; the published binary links richdem under GPL-3.0, so GeoCAD Civil reimplements the algorithms in its own MIT engine and credits the project and the paper. LAS/LAZ reading uses the `las` crate (MIT) and the `laz` crate (Apache-2.0). Third-party notices are in [NOTICE](NOTICE).
 
@@ -73,6 +75,14 @@ npm run preview
 ```
 
 The build lands in `dist/` and uses relative paths. The same package works at the site root and under a subpath, as long as the URL ends with a slash, as in `https://geografia.lat/geocad/`.
+
+Public samples with CORS and HTTP Range, for checking remote reads:
+
+- RGB COG: `https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/23/K/MP/2026/9/S2C_23KMP_20260909_0_L2A/TCI.tif`
+- Elevation COG: `https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n38w123/USGS_13_n38w123.tif`
+- COPC: `https://s3.amazonaws.com/hobu-lidar/autzen-classified.copc.laz`
+
+Local test files live in `tests/fixtures/` and do not need a world file.
 
 ## License
 

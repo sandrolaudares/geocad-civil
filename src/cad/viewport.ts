@@ -15,6 +15,7 @@ import { formatDnitStation } from "../format";
 import type { RoadOverlay } from "../road/phase2";
 import type { SiteOverlay } from "../site/phase3";
 import type { HydroOverlay } from "../hydro/phase4";
+import type { RasterUnderlay } from "../io/raster";
 
 export interface SnapHit {
   point: XY;
@@ -40,6 +41,7 @@ export interface ViewportState {
   road?: RoadOverlay | null;
   site?: SiteOverlay | null;
   hydro?: HydroOverlay | null;
+  underlay?: RasterUnderlay | null;
 }
 
 export class Viewport {
@@ -100,9 +102,13 @@ export class Viewport {
     this.originY += before.y - after.y;
   }
 
-  fit(project: Project): void {
+  fit(project: Project, extra: XY[] = []): void {
     const xs: number[] = [];
     const ys: number[] = [];
+    for (const p of extra) {
+      xs.push(p.x);
+      ys.push(p.y);
+    }
     for (const p of project.points) {
       xs.push(p.x);
       ys.push(p.y);
@@ -240,6 +246,7 @@ export class Viewport {
     ctx.clearRect(0, 0, this.width, this.height);
     ctx.fillStyle = "#e7efe8";
     ctx.fillRect(0, 0, this.width, this.height);
+    if (state.underlay) this.drawUnderlay(state.underlay);
     if (state.grid) this.drawGrid();
     if (state.showHeat && state.earthwork) this.drawHeat(state.earthwork);
     if (state.showTin && state.tin) this.drawTin(state.tin);
@@ -421,6 +428,16 @@ export class Viewport {
       ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  private drawUnderlay(underlay: RasterUnderlay): void {
+    const nw = this.worldToScreen({ x: underlay.minX, y: underlay.maxY });
+    const se = this.worldToScreen({ x: underlay.maxX, y: underlay.minY });
+    this.ctx.save();
+    this.ctx.globalAlpha = 0.92;
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.drawImage(underlay.canvas, nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+    this.ctx.restore();
   }
 
   private drawGrid(): void {
