@@ -610,7 +610,17 @@ th:first-child, td:first-child { text-align: left; }
     max-width: none;
     z-index: 35;
   }
-  .profile, .road-panel, #site-panel { height: 48%; }
+  .profile, .road-panel, #site-panel, #topo-panel { height: 48%; }
+#topo-panel { height: 62%; }
+.topo-panel { overflow: auto; }
+.topo-panel .table-wrap { max-height: 280px; }
+.topo-body { padding: 8px 12px 16px; }
+.topo-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.topo-preview { white-space: pre-wrap; background: #f4f7f4; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 220px; overflow: auto; font-size: 12px; }
+.topo-issues { padding-left: 18px; }
+.topo-issues .erro { color: var(--danger); }
+.topo-panel table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.topo-panel input, .topo-panel select { width: 100%; min-width: 72px; }
   .profile-head button, .stack button, .row button, .side button { min-height: 44px; }
   input, select, textarea { font-size: 16px; }
 }

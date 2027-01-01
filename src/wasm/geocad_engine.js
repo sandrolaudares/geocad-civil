@@ -303,6 +303,44 @@ export function road_design(body) {
 }
 
 /**
+ * @param {number} lat
+ * @param {number} lon
+ * @param {number} h
+ * @returns {string}
+ */
+export function sad69_to_sirgas(lat, lon, h) {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.sad69_to_sirgas(lat, lon, h);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * @param {string} points_json
+ * @returns {string}
+ */
+export function sgl_area(points_json) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(points_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.sgl_area(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * @param {string} points_json
  * @returns {string}
  */

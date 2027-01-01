@@ -16,6 +16,8 @@ export const query_cached: (a: number, b: number) => [number, number];
 export const query_elevation: (a: number, b: number, c: number, d: number) => [number, number];
 export const read_point_cloud: (a: number, b: number) => [number, number];
 export const road_design: (a: number, b: number) => [number, number];
+export const sad69_to_sirgas: (a: number, b: number, c: number) => [number, number];
+export const sgl_area: (a: number, b: number) => [number, number];
 export const triangulate: (a: number, b: number) => [number, number];
 export const __wbindgen_externrefs: WebAssembly.Table;
 export const __wbindgen_malloc: (a: number, b: number) => number;

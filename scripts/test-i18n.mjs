@@ -41,8 +41,8 @@ function walk(dir) {
 walk(join(root, "src"));
 
 // Dynamic hint keys are built as hint.${step}.
-for (let step = 1; step <= 10; step++) used.add(`hint.${step}`);
-for (const kind of ["serra", "mg", "parque", "industrial", "bacias"]) {
+for (let step = 1; step <= 11; step++) used.add(`hint.${step}`);
+for (const kind of ["serra", "mg", "parque", "industrial", "bacias", "topo"]) {
   used.add(`sample.${kind}.name`);
   used.add(`sample.${kind}.short`);
 }

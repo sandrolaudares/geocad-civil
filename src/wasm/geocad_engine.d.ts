@@ -31,6 +31,10 @@ export function read_point_cloud(bytes: Uint8Array | number[]): string;
 
 export function road_design(body: string): string;
 
+export function sad69_to_sirgas(lat: number, lon: number, h: number): string;
+
+export function sgl_area(points_json: string): string;
+
 export function triangulate(points_json: string): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
@@ -52,6 +56,8 @@ export interface InitOutput {
     readonly query_elevation: (a: number, b: number, c: number, d: number) => [number, number];
     readonly read_point_cloud: (a: number, b: number) => [number, number];
     readonly road_design: (a: number, b: number) => [number, number];
+    readonly sad69_to_sirgas: (a: number, b: number, c: number) => [number, number];
+    readonly sgl_area: (a: number, b: number) => [number, number];
     readonly triangulate: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

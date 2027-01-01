@@ -1,6 +1,8 @@
 # GeoCAD Civil
 
-GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
+Autor e coordenação: Sandro Laudares. Contato: [Laudares@pucminas.br](mailto:Laudares@pucminas.br). Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. Código: [https://github.com/sandrolaudares/geocad-civil](https://github.com/sandrolaudares/geocad-civil).
+
+GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. A versão 2.0.0 acrescenta o módulo GeoCAD Topo. O aplicativo roda no navegador, sem instalação, em português do Brasil (padrão) e em inglês. O seletor PT | EN fica no cabeçalho, a escolha fica salva no navegador e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
 
 English documentation: [README.en.md](README.en.md).
 
@@ -55,7 +57,20 @@ Exemplos públicos com CORS e pedidos por intervalo, sem arquivo de mundo:
 - Redes de drenagem pluvial e esgoto sanitário: PV, BL e caixa, tubulações de DN 150 a DN 1500, Manning, tensão trativa, recobrimento, perfil longitudinal e quantitativos de vala.
 - Exportação dos quantitativos em CSV e do platô e da rede em GeoJSON e DXF, com notas na prancha ABNT.
 
-Cinco projetos de exemplo acompanham o aplicativo: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem e Bacias Aninhadas — Depressões e Fill-Spill.
+### GeoCAD Topo — georreferenciamento de imóvel rural
+
+- Importação de pontos XYZ/CSV com colunas configuráveis e de cadernetas texto Leica GSI-8/16, Leica IDX/DBX em CSV, Topcon GTS-7/FC, South DAT/RAW, Trimble JobXML e DC texto, Nikon/Sokkia RAW.
+- Poligonais aberta, fechada e enquadrada, com fechamento angular e linear, ajustes de Bowditch, das projeções e por mínimos quadrados, irradiação e nivelamento trigonométrico.
+- Leitura de RINEX 2.11/3.x, resumo de qualidade, linha de base float de conferência e importação de resultado IBGE-PPP.
+- Cadastro SIGEF: código do vértice, tipo M/P/V, método, sigmas, limites, confrontantes e dados do imóvel.
+- Área e perímetro no Sistema Geodésico Local, com comparação UTM e LTM.
+- Planilha ODS do SIGEF, validação, memorial, cartas de anuência, monografia, relatório e planta INCRA.
+- Divisão e unificação de glebas, conversões SAD 69, Córrego Alegre, SIRGAS 2000, UTM, LTM, RTM e SGL, inclusive grades NTv2 do IBGE.
+- Pacote QGIS e importação/exportação de shapefile, KML e CAR.
+
+A amostra Fazenda Fictícia Boa Vista é um imóvel fictício, só para demonstração.
+
+Cinco projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem e Bacias Aninhadas — Depressões e Fill-Spill.
 
 ## Desenvolvimento local
 

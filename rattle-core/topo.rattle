@@ -1,0 +1,17 @@
+//! GeoCAD Topo — contratos de geodésia e área no SGL.
+
+#[total]
+pub fn sgl_area(vertices: &[Geodetic]) -> f64
+    requires { vertices.len() >= 3 && vertices.iter().all(finite) }
+    ensures { result >= 0.0 && result == result }
+{
+    gauss(local_enu(vertices))
+}
+
+#[total]
+pub fn sad69_to_sirgas(p: Geodetic) -> Geodetic
+    requires { finite(p) }
+    ensures { finite(result) }
+{
+    translate(p, SAD69, SIRGAS, [-67.35, 3.88, -38.22])
+}

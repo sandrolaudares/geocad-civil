@@ -43,6 +43,15 @@ proj4js
   Licença: MIT
   Uso: reprojeção entre o SRC do arquivo e o SRC do projeto.
 
+Grades NTv2 do IBGE (SAD69_003.GSB, SAD96_003.GSB, CA61_003.GSB, CA7072_003.GSB)
+  Fonte: IBGE, ProGriD
+  Uso: transformação das realizações clássicas SAD 69, SAD 69/96 e Córrego Alegre para SIRGAS 2000.
+  Os arquivos são públicos e foram obtidos em geoftp.ibge.gov.br.
+
+JSZip
+  Licença: MIT ou GPL-3.0, à escolha; este projeto usa a opção MIT.
+  Uso: leitura e escrita de ODS, DOCX, ODT e pacotes ZIP.
+
 A delineação por níveis também se apoia em:
   Wu, Q., Lane, C. R., Wang, L., Vanderhoof, M. K., Christensen, J. R.,
   e Liu, H. (2019). Efficient delineation of nested depression hierarchy
