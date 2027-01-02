@@ -22,10 +22,10 @@ await page.setViewport({ width: 1600, height: 1000 });
 await page.goto(`${base}${base.includes("?") ? "&" : "?"}lang=en`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.waitForFunction(() => (document.querySelector("#engine-badge")?.textContent || "").includes("WASM"), { timeout: 30000 });
 const version = await page.$eval(".brand div span", (el) => el.textContent || "");
-if (!version.includes("2.3.2")) errors.push(`version ${version}`);
+if (!version.includes("2.3.3")) errors.push(`version ${version}`);
 
 await page.click('.welcome-card [data-sample="gemeo"]');
-await page.waitForFunction(() => window.geocadBim && window.geocadBim.catalog() && window.geocadBim.catalog().elementCount > 10, { timeout: 60000 });
+await page.waitForFunction(() => window.geocadBim && window.geocadBim.catalog() && window.geocadBim.catalog().elementCount > 10 && window.geocadBim.stats().ms > 0, { timeout: 60000 });
 
 const summary = await page.evaluate(() => {
   const cat = window.geocadBim.catalog();
@@ -58,6 +58,15 @@ if (/Laje|Parede|Terreo|Nível|Vazão|Chuva|Recalque/.test(`${summary.tree} ${su
 }
 if (!summary.dash.includes("Channel water level")) errors.push(`dash ${summary.dash.slice(0, 180)}`);
 if (!summary.alert.includes("Alert")) errors.push("alert banner missing at end of timeline");
+await page.evaluate(() => {
+  const row = [...document.querySelectorAll("#bim-tree-main [data-ifc], #bim-tree [data-ifc]")].find((el) => (el.textContent || "").includes("Ground-floor slab"));
+  row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+});
+await new Promise((r) => setTimeout(r, 300));
+const enInspector = await page.evaluate(() => document.querySelector("#bim-inspector-main")?.textContent || document.querySelector("#bim-inspector")?.textContent || "");
+if (!enInspector.includes("LoadBearing") || !enInspector.includes("TRUE") || !enInspector.includes("Concreto C30")) {
+  errors.push(`EN inspector values missing: ${enInspector.slice(0, 240)}`);
+}
 const layers = await page.$eval("#layers", (el) => el.textContent || "");
 if (!layers.includes("Catchment") || !layers.includes("Channel") || !layers.includes("Section")) {
   errors.push(`English layer labels missing: ${layers.slice(0, 240)}`);
@@ -87,6 +96,22 @@ await page.goto(`${base}?lang=en`, { waitUntil: "networkidle0", timeout: 60000 }
 await page.waitForFunction(() => (document.querySelector("#engine-badge")?.textContent || "").includes("WASM"));
 const enStep = await page.$eval('[data-step="13"]', (el) => el.textContent || "");
 if (!enStep.includes("Digital twin")) errors.push(`en step ${enStep}`);
+
+await page.goto(`${base}?lang=pt`, { waitUntil: "networkidle0", timeout: 60000 });
+await page.waitForFunction(() => (document.querySelector("#engine-badge")?.textContent || "").includes("WASM"));
+await page.click('.welcome-card [data-sample="gemeo"]');
+await page.waitForFunction(() => window.geocadBim && window.geocadBim.catalog() && window.geocadBim.catalog().elementCount > 10 && window.geocadBim.stats().ms > 0, { timeout: 60000 });
+await page.evaluate(() => {
+  document.querySelector("#welcome")?.setAttribute("hidden", "");
+  const row = [...document.querySelectorAll("#bim-tree-main [data-ifc], #bim-tree [data-ifc]")].find((el) => (el.textContent || "").includes("Laje terreo"));
+  row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+});
+await new Promise((r) => setTimeout(r, 400));
+const ptInspector = await page.evaluate(() => document.querySelector("#bim-inspector-main")?.textContent || document.querySelector("#bim-inspector")?.textContent || "");
+if (!ptInspector.includes("LoadBearing") || !ptInspector.includes("TRUE") || !ptInspector.includes("Concreto C30")) {
+  errors.push(`PT inspector values missing: ${ptInspector.slice(0, 240)}`);
+}
+await page.screenshot({ path: `${outDir}/bim-pt-desktop.png` });
 
 await browser.close();
 if (errors.length) {

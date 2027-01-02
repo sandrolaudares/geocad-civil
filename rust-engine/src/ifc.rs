@@ -485,8 +485,47 @@ fn as_str(v: &Val) -> Option<&str> {
     match v {
         Val::Str(s) => Some(s),
         Val::Enum(s) => Some(s),
+        Val::Typed(_, inner) => as_str(inner),
         _ => None,
     }
+}
+
+fn ifc_value_text(v: &Val) -> String {
+    match v {
+        Val::Null | Val::Star | Val::Ref(_) => String::new(),
+        Val::Str(s) => s.clone(),
+        Val::Enum(s) => match s.as_str() {
+            "T" | "TRUE" => "TRUE".into(),
+            "F" | "FALSE" => "FALSE".into(),
+            "U" | "UNKNOWN" => "UNKNOWN".into(),
+            other => other.to_string(),
+        },
+        Val::Int(i) => i.to_string(),
+        Val::Real(x) => {
+            if x.is_finite() && x.fract() == 0.0 && x.abs() < 1.0e15 {
+                format!("{x:.0}")
+            } else {
+                x.to_string()
+            }
+        }
+        Val::Typed(_, inner) => ifc_value_text(inner),
+        Val::List(items) => items
+            .iter()
+            .map(ifc_value_text)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", "),
+    }
+}
+
+fn quantity_pair(e: &Ent) -> Option<(String, String)> {
+    let name = arg(e, 0).and_then(as_str).unwrap_or("").to_string();
+    let value = match e.ty.as_str() {
+        "IFCQUANTITYLENGTH" | "IFCQUANTITYAREA" | "IFCQUANTITYVOLUME" | "IFCQUANTITYCOUNT"
+        | "IFCQUANTITYWEIGHT" | "IFCQUANTITYTIME" => arg(e, 3).map(ifc_value_text).unwrap_or_default(),
+        _ => return None,
+    };
+    Some((name, value))
 }
 
 fn as_ref(v: &Val) -> Option<u32> {
@@ -782,45 +821,28 @@ fn spatial_rank(ty: &str) -> i32 {
 }
 
 fn collect_psets(ents: &HashMap<u32, Ent>) -> HashMap<u32, Vec<Value>> {
-    let mut psets: HashMap<u32, Vec<(String, String)>> = HashMap::new();
     let mut prop_of: HashMap<u32, (String, String)> = HashMap::new();
     for (id, e) in ents {
         if e.ty == "IFCPROPERTYSINGLEVALUE" {
             let name = arg(e, 0).and_then(as_str).unwrap_or("").to_string();
-            let value = match arg(e, 2) {
-                Some(Val::Str(s)) => s.clone(),
-                Some(Val::Enum(s)) => s.clone(),
-                Some(v) => as_f64(v).map(|n| n.to_string()).unwrap_or_default(),
-                None => String::new(),
-            };
+            let value = arg(e, 2).map(ifc_value_text).unwrap_or_default();
             prop_of.insert(*id, (name, value));
-        }
-    }
-    for e in ents.values() {
-        if e.ty != "IFCPROPERTYSET" {
-            continue;
-        }
-        let pname = arg(e, 2).and_then(as_str).unwrap_or("Pset").to_string();
-        if let Some(list) = arg(e, 4).and_then(as_list) {
-            for v in list {
-                if let Some(pid) = as_ref(v) {
-                    if let Some((n, val)) = prop_of.get(&pid) {
-                        psets.entry(0).or_default();
-                        let _ = (pname.clone(), n, val);
-                    }
-                }
-            }
+        } else if let Some(pair) = quantity_pair(e) {
+            prop_of.insert(*id, pair);
         }
     }
     let mut by_object: HashMap<u32, Vec<Value>> = HashMap::new();
     let mut set_props: HashMap<u32, (String, Vec<Value>)> = HashMap::new();
     for (id, e) in ents {
-        if e.ty != "IFCPROPERTYSET" {
+        let (pname, list_index) = if e.ty == "IFCPROPERTYSET" {
+            (arg(e, 2).and_then(as_str).unwrap_or("Pset").to_string(), 4)
+        } else if e.ty == "IFCELEMENTQUANTITY" {
+            (arg(e, 2).and_then(as_str).unwrap_or("Qto").to_string(), 5)
+        } else {
             continue;
-        }
-        let pname = arg(e, 2).and_then(as_str).unwrap_or("Pset").to_string();
+        };
         let mut props = Vec::new();
-        if let Some(list) = arg(e, 4).and_then(as_list) {
+        if let Some(list) = arg(e, list_index).and_then(as_list) {
             for v in list {
                 if let Some(pid) = as_ref(v) {
                     if let Some((n, val)) = prop_of.get(&pid) {
@@ -1808,7 +1830,7 @@ fn write_ifc4(input: &ExportIn) -> Result<String, String> {
     let site_place = next();
     lines.push(format!("#{org}=IFCORGANIZATION($,'GeoCAD Civil',$,$,$);"));
     lines.push(format!(
-        "#{app}=IFCAPPLICATION(#{org},'2.3.2','GeoCAD Civil','GeoCAD');"
+        "#{app}=IFCAPPLICATION(#{org},'2.3.3','GeoCAD Civil','GeoCAD');"
     ));
     lines.push(format!("#{person}=IFCPERSON($,'PUC Minas',$,$,$,$,$,$);"));
     lines.push(format!("#{po}=IFCPERSONANDORGANIZATION(#{person},#{org},$);"));
@@ -1988,7 +2010,7 @@ fn write_ifc4(input: &ExportIn) -> Result<String, String> {
     let mut out = String::new();
     out.push_str("ISO-10303-21;\nHEADER;\n");
     out.push_str("FILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');\n");
-    out.push_str("FILE_NAME('geocad-civil.ifc','2026-01-01T00:00:00',('GeoCAD Civil'),('Grupo CNPq de Geocolaboracao/Geovisualizacao — PUC Minas'),'GeoCAD Civil 2.3.2','GeoCAD Civil','');\n");
+    out.push_str("FILE_NAME('geocad-civil.ifc','2026-01-01T00:00:00',('GeoCAD Civil'),('Grupo CNPq de Geocolaboracao/Geovisualizacao — PUC Minas'),'GeoCAD Civil 2.3.3','GeoCAD Civil','');\n");
     out.push_str("FILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n");
     for line in lines {
         out.push_str(&line);
@@ -2067,7 +2089,7 @@ pub fn sample_building_ifc() -> String {
     let owner = n();
     lines.push(format!("#{owner_org}=IFCORGANIZATION($,'GeoCAD Civil',$,$,$);"));
     lines.push(format!(
-        "#{owner_app}=IFCAPPLICATION(#{owner_org},'2.3.2','GeoCAD Civil','GeoCAD');"
+        "#{owner_app}=IFCAPPLICATION(#{owner_org},'2.3.3','GeoCAD Civil','GeoCAD');"
     ));
     lines.push(format!("#{owner_person}=IFCPERSON($,'Laudares',$,$,$,$,$,$);"));
     lines.push(format!(
@@ -2456,6 +2478,96 @@ mod tests {
             .find(|e| e["name"] == "Parede sul")
             .unwrap();
         assert!(wall["triangles"].as_u64().unwrap() >= 12);
+        let slab = v["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["name"] == "Laje terreo")
+            .unwrap();
+        let props = slab["psets"][0]["properties"].as_array().unwrap();
+        let load = props.iter().find(|p| p["name"] == "LoadBearing").unwrap();
+        let material = props.iter().find(|p| p["name"] == "Material").unwrap();
+        assert_eq!(load["value"], "TRUE");
+        assert_eq!(material["value"], "Concreto C30");
+    }
+
+    #[test]
+    fn typed_property_values_and_quantities() {
+        let ifc = r#"ISO-10303-21;
+HEADER;
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
+#2=IFCCARTESIANPOINT((0.,0.,0.));
+#3=IFCAXIS2PLACEMENT3D(#2,$,$);
+#4=IFCLOCALPLACEMENT($,#3);
+#5=IFCCARTESIANPOINT((0.,0.));
+#6=IFCAXIS2PLACEMENT2D(#5,$);
+#7=IFCRECTANGLEPROFILEDEF(.AREA.,$,#6,2.,1.);
+#8=IFCDIRECTION((0.,0.,1.));
+#9=IFCEXTRUDEDAREASOLID(#7,#3,#8,3.);
+#10=IFCSHAPEREPRESENTATION(#11,'Body','SweptSolid',(#9));
+#11=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.0E-5,#3,$);
+#12=IFCPRODUCTDEFINITIONSHAPE($,$,(#10));
+#13=IFCWALL('0123456789ABCDEFGHIJKL',$,'Muro',$,$,#4,#12,$);
+#20=IFCPROPERTYSINGLEVALUE('Label',$,IFCLABEL('Parede sul'),$);
+#21=IFCPROPERTYSINGLEVALUE('Ident',$,IFCIDENTIFIER('W-01'),$);
+#22=IFCPROPERTYSINGLEVALUE('Note',$,IFCTEXT('Carga permanente'),$);
+#23=IFCPROPERTYSINGLEVALUE('Height',$,IFCREAL(3.2),$);
+#24=IFCPROPERTYSINGLEVALUE('External',$,IFCBOOLEAN(.T.),$);
+#25=IFCPROPERTYSINGLEVALUE('Width',$,IFCLENGTHMEASURE(0.2),$);
+#26=IFCPROPERTYSINGLEVALUE('Flag',$,IFCLOGICAL(.F.),$);
+#27=IFCPROPERTYSINGLEVALUE('Count',$,IFCINTEGER(4),$);
+#28=IFCPROPERTYSET('1123456789ABCDEFGHIJKL',$,'Pset_WallCommon',$,(#20,#21,#22,#23,#24,#25,#26,#27));
+#29=IFCRELDEFINESBYPROPERTIES('2123456789ABCDEFGHIJKL',$,$,$,(#13),#28);
+#30=IFCQUANTITYLENGTH('Length',$,$,4.5,$);
+#31=IFCQUANTITYAREA('NetArea',$,$,12.0,$);
+#32=IFCQUANTITYVOLUME('NetVolume',$,$,2.4,$);
+#33=IFCELEMENTQUANTITY('3123456789ABCDEFGHIJKL',$,'Qto_WallBaseQuantities',$,$,(#30,#31,#32));
+#34=IFCRELDEFINESBYPROPERTIES('4123456789ABCDEFGHIJKL',$,$,$,(#13),#33);
+ENDSEC;
+END-ISO-10303-21;
+"#;
+        let raw = api_ifc_open(ifc.as_bytes());
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["ok"], true, "{raw}");
+        let wall = v["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["name"] == "Muro")
+            .unwrap();
+        let psets = wall["psets"].as_array().unwrap();
+        let props: Vec<(String, String)> = psets
+            .iter()
+            .flat_map(|p| p["properties"].as_array().cloned().unwrap_or_default())
+            .map(|p| {
+                (
+                    p["name"].as_str().unwrap_or("").to_string(),
+                    p["value"].as_str().unwrap_or("").to_string(),
+                )
+            })
+            .collect();
+        let get = |name: &str| {
+            props
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, v)| v.as_str())
+                .unwrap_or("")
+        };
+        assert_eq!(get("Label"), "Parede sul");
+        assert_eq!(get("Ident"), "W-01");
+        assert_eq!(get("Note"), "Carga permanente");
+        assert_eq!(get("Height"), "3.2");
+        assert_eq!(get("External"), "TRUE");
+        assert_eq!(get("Width"), "0.2");
+        assert_eq!(get("Flag"), "FALSE");
+        assert_eq!(get("Count"), "4");
+        assert_eq!(get("Length"), "4.5");
+        assert_eq!(get("NetArea"), "12");
+        assert_eq!(get("NetVolume"), "2.4");
+        assert!(props.iter().all(|(_, value)| !value.is_empty()));
     }
 
     #[test]
@@ -2517,6 +2629,13 @@ mod tests {
         assert!(pipe["triangles"].as_u64().unwrap() >= 4);
         let psets = pipe["psets"].as_array().unwrap();
         assert!(!psets.is_empty());
+        let dn = psets[0]["properties"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["name"] == "DN")
+            .unwrap();
+        assert_eq!(dn["value"], "300");
     }
 
     #[test]

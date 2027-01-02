@@ -86,3 +86,9 @@ pub fn sensor_value_ok(value: f64) -> bool
 {
     value.is_finite()
 }
+
+/// Um IfcValue tipado (IFCTEXT, IFCLABEL, IFCREAL, …) precisa chegar à interface com texto.
+#[total]
+pub fn ifc_typed_value_ok(has_wrapper: bool, value_len: usize) -> bool {
+    !has_wrapper || value_len > 0
+}
