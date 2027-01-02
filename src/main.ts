@@ -44,6 +44,9 @@ import {
   relocalizeBim,
   showBim,
 } from "./bim/ui";
+import { loadCampusSample } from "./bim/campus-ui";
+import { terrainSurveyPoints } from "./bim/campus-data";
+import { defaultLayers, defaultRoad, defaultSite } from "./types";
 import {
   applyChannelSeed,
   bindChannel,
@@ -706,6 +709,7 @@ const SAMPLE_NAMES: Record<string, string[]> = {
   bacias: ["Bacias Aninhadas — Depressões e Fill-Spill"],
   canal: ["Canal de drenagem — bacia exemplo"],
   gemeo: ["Gêmeo digital — drenagem e edificação exemplo"],
+  pucminas: ["PUC Minas — Campus Coração Eucarístico"],
 };
 
 const SAMPLE_LABELS: [string, string][] = [
@@ -737,6 +741,7 @@ function sampleKindOf(name: string): string | null {
     bacias: ["Nested Basins — Depressions and Fill-Spill"],
     canal: ["Drainage channel — sample catchment"],
     gemeo: ["Digital twin — drainage and sample building"],
+    pucminas: ["PUC Minas — Coração Eucarístico campus"],
   };
   for (const [kind, names] of Object.entries(english)) {
     if (names.includes(name)) return kind;
@@ -754,6 +759,7 @@ function localizeLoadedProject(): void {
     if (kind === "bacias") project.sheet.notes = t("sample.bacias.notes");
     if (kind === "canal") project.sheet.notes = t("sample.canal.notes");
     if (kind === "gemeo") project.sheet.notes = t("sample.gemeo.notes");
+    if (kind === "pucminas") project.sheet.notes = t("sample.pucminas.notes");
   }
   const labelMap = new Map<string, string>();
   for (const [ptLabel, key] of SAMPLE_LABELS) {
@@ -788,7 +794,7 @@ function localizeLoadedProject(): void {
   }
 }
 
-function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal" | "gemeo"): void {
+function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal" | "gemeo" | "pucminas"): void {
   pushUndo();
   clearRoadResult();
   clearSiteResult();
@@ -800,7 +806,19 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | 
   lastImport = null;
   const status = document.getElementById("import-status");
   if (status) status.hidden = true;
-  project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : kind === "canal" || kind === "gemeo" ? (kind === "gemeo" ? gemeoDigitalExemplo() : canalDrenagemExemplo()) : kind === "topo" ? fictitiousProject() : loteamentoIndustrial();
+  if (kind === "pucminas") {
+    project = emptyProject(t("sample.pucminas.name"));
+    project.crs = "EPSG:31983";
+    project.layers = defaultLayers();
+    project.road = defaultRoad();
+    project.site = defaultSite();
+    project.sheet.institution = "Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas";
+    project.sheet.projectName = project.name;
+    project.sheet.notes = t("sample.pucminas.notes");
+    project.contourInterval = 5;
+  } else {
+    project = kind === "serra" ? loteamentoSerraVerde() : kind === "mg" ? trechoMg010() : kind === "parque" ? estradaDoParque() : kind === "bacias" ? baciasAninhadas() : kind === "canal" || kind === "gemeo" ? (kind === "gemeo" ? gemeoDigitalExemplo() : canalDrenagemExemplo()) : kind === "topo" ? fictitiousProject() : loteamentoIndustrial();
+  }
   if (kind === "topo") setTopoState(fictitiousTopo());
   localizeLoadedProject();
   tin = null;
@@ -811,10 +829,12 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | 
   showHeat = false;
   $("welcome").hidden = true;
   try {
+    if (kind !== "pucminas") {
     tin = engine.triangulate(surveyXYZ());
     contours = engine.contours(surveyXYZ(), project.contourInterval);
     showTin = true;
     showContours = true;
+    }
     if (kind === "mg") {
       const axis = axisEntity();
       if (axis) {
@@ -843,6 +863,36 @@ function loadSample(kind: "serra" | "mg" | "parque" | "industrial" | "bacias" | 
         toast(t("sample.loaded", { name: project.name }));
       })
       .catch((err) => toast(err instanceof Error ? err.message : t("sample.siteFail")));
+    return;
+  }
+  if (kind === "pucminas") {
+    step = 13;
+    loadCampusSample()
+      .then((bundle) => {
+        project.points = terrainSurveyPoints(bundle.terrain);
+        project.entities = [
+          {
+            id: "campus-boundary",
+            kind: "polygon",
+            layer: "LOTES",
+            pts: bundle.campus.ring.map((p) => ({ x: p[0], y: p[1] })),
+            name: bundle.campus.name,
+          },
+        ];
+        try {
+          tin = engine.triangulate(surveyXYZ());
+          contours = engine.contours(surveyXYZ(), project.contourInterval);
+          showTin = true;
+        } catch (err) {
+          toast(err instanceof Error ? err.message : t("sample.noTin"));
+        }
+        localizeLoadedProject();
+        viewport.resize();
+        viewport.fit(project);
+        renderAll();
+        toast(t("sample.loaded", { name: project.name }));
+      })
+      .catch((err) => toast(err instanceof Error ? err.message : t("sample.campusFail")));
     return;
   }
   if (kind === "gemeo") {
@@ -1421,7 +1471,7 @@ function bind(): void {
     btn.addEventListener("click", () => setTool(btn.dataset.tool as ToolId));
   });
   document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal" | "gemeo"));
+    btn.addEventListener("click", () => loadSample(btn.dataset.sample as "serra" | "mg" | "parque" | "industrial" | "bacias" | "topo" | "canal" | "gemeo" | "pucminas"));
   });
   document.querySelectorAll<HTMLButtonElement>("#steps [data-step]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2094,6 +2144,8 @@ async function boot(): Promise<void> {
   bind();
   viewport.resize();
   renderAll();
+  const sample = new URLSearchParams(window.location.search).get("sample");
+  if (sample === "puc-minas" || sample === "pucminas") loadSample("pucminas");
 }
 
 boot();

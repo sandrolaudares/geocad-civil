@@ -2,7 +2,7 @@
 
 Autor e coordenação: Sandro Laudares. Contato: [Laudares@pucminas.br](mailto:Laudares@pucminas.br). Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas. Código: [https://github.com/sandrolaudares/geocad-civil](https://github.com/sandrolaudares/geocad-civil).
 
-GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. A versão 2.3.3 mostra os valores das propriedades IFC no inspetor BIM e desenha o canal de drenagem do exemplo sobre o terreno. O aplicativo roda no navegador, sem instalação, em português do Brasil e em inglês. O seletor PT | EN fica no cabeçalho. Um navegador que não está em português abre em inglês, a escolha fica salva e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
+GeoCAD Civil é uma ferramenta web de código aberto para desenho CAD e engenharia civil, integrada ao QGIS. A versão 2.4.0 abre o campus PUC Minas Coração Eucarístico como gêmeo digital 3D navegável, com edificações nomeadas, áreas de esporte, piscina, museu e terreno. O aplicativo roda no navegador, sem instalação, em português do Brasil e em inglês. O seletor PT | EN fica no cabeçalho. Um navegador que não está em português abre em inglês, a escolha fica salva e `?lang=en` abre a interface em inglês. No celular e no tablet, o mapa ocupa a maior parte da tela: o menu reúne as ações do cabeçalho, as etapas rolam na horizontal, as ferramentas CAD ficam numa barra inferior com alvos grandes, e camadas e painéis abrem em folhas. No desenho 2D, um toque coloca o ponto, a pinça aproxima, o modo Mover vista arrasta com um dedo e Concluir (ou um toque longo) encerra a polilinha. Na visão 3D, um dedo orbita e a pinça controla o zoom.
 
 English documentation: [README.en.md](README.en.md).
 
@@ -92,7 +92,18 @@ A amostra Fazenda Fictícia Boa Vista é um imóvel fictício, só para demonstr
 
 O exemplo **Gêmeo digital — drenagem e edificação exemplo** coloca uma casa de operação IFC, gerada pelo próprio GeoCAD, no terreno da bacia do canal, com série simulada de sensores e um alerta de nível.
 
-Sete projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem, Bacias Aninhadas — Depressões e Fill-Spill, Canal de drenagem — bacia exemplo e Gêmeo digital — drenagem e edificação exemplo.
+O exemplo **PUC Minas — Campus Coração Eucarístico** abre com `?sample=puc-minas`. O pacote estático em `public/samples/puc-minas/` só é lido quando o exemplo abre. A cena usa SIRGAS 2000 / UTM 23S (EPSG:31983), com órbita, vista de cima, caminhada a 1,7 m, bicicleta nos caminhos, minimapa e botão de RV quando o navegador oferece WebXR. Cada edificação do campus é clicável e tem um nome flutuante. O nome vem do OpenStreetMap; se não houver nome, o rótulo diz que a edificação está sem nome e cita o identificador OSM. A lista lateral busca a edificação e leva a câmera até ela.
+
+Fontes do campus, todas abertas:
+- Limite, edificações, caminhos, campos, quadras, pista, piscina, estacionamentos, praças e áreas verdes: OpenStreetMap, licença ODbL, © OpenStreetMap contributors. Extração de 2 jan 2027; o nó mais recente do recorte é de 6 nov 2026.
+- Altura estimada e identificador municipal das edificações: Prodabel / Prefeitura de Belo Horizonte, camada EDIFICACAO, CC BY, levantamento aerofotogramétrico de 2015. A altura PBH é estimativa fotogramétrica e aparece marcada como estimada. Sem altura OSM nem PBH, usa-se um padrão de 8 m, também marcado como estimado.
+- Terreno: curvas de nível de 1 m da PBH / Prodabel (CC BY), interpoladas em grade de 5 m e aplainadas sob edificações, campos, piscina e estacionamentos. O MDT 2015 está catalogado sem URL direta de arquivo aberto. Se o WFS de curvas falhar, o pipeline tenta ANADEM e, por último, Copernicus GLO-30.
+- Árvores isoladas: nenhum nó `natural=tree` no campus neste recorte, e o inventário municipal SIIA-BH não está publicado como download aberto. Nenhuma árvore foi inventada.
+- Fotos de rua: Mapillary, CC BY-SA 4.0, atribuição “Imagem © Mapillary / contribuidores, CC BY-SA 4.0”. O recorte bruto tinha 14 936 imagens. 34 caem dentro do limite do campus (25 jan 2021 a 22 mai 2021; 32 de kaart_1 e 2 de EngMurilloCarvalho). Com 20 m de folga nas ruas de acesso ficam 1 053; depois de rarear a cerca de 8 m por sequência, o exemplo guarda 489 pontos em `mapillary.json`, só com id, lon/lat, data, rumo, autor e sequência. A foto abre pelo embed oficial, sem token no repositório. Um visualizador MapillaryJS só liga se a pessoa colar o próprio token, guardado no navegador.
+
+Para repetir a extração: `python3 scripts/fetch-puc-minas.py` e `python3 scripts/filter-puc-mapillary.py`.
+
+Oito projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem, Bacias Aninhadas — Depressões e Fill-Spill, Canal de drenagem — bacia exemplo, Gêmeo digital — drenagem e edificação exemplo e PUC Minas — Campus Coração Eucarístico.
 
 ## Desenvolvimento local
 

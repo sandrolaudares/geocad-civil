@@ -160,7 +160,7 @@ function packGlb(positions: number[], indices: number[]): Uint8Array {
   const posBytes = new Uint8Array(pos.buffer);
   const idxBytes = new Uint8Array(idx.buffer);
   const json = {
-    asset: { version: "2.0", generator: "GeoCAD Civil 2.3.3" },
+    asset: { version: "2.0", generator: "GeoCAD Civil 2.4.0" },
     buffers: [{ byteLength: posBytes.length + idxBytes.length }],
     bufferViews: [
       { buffer: 0, byteOffset: 0, byteLength: posBytes.length, target: 34962 },

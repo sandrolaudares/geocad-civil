@@ -33,7 +33,7 @@
           <span class="mark" aria-hidden="true"></span>
           <div>
             <strong>GeoCAD Civil</strong>
-            <span data-i18n="brand.tag">CAD + Civil + Topo + BIM no navegador, integrado ao QGIS · v2.3.3</span>
+            <span data-i18n="brand.tag">CAD + Civil + Topo + BIM no navegador, integrado ao QGIS · v2.4.0</span>
           </div>
         </div>
         <div class="top-end">
@@ -45,6 +45,7 @@
             <button type="button" data-sample="bacias" data-i18n="sample.bacias.short">Bacias Aninhadas</button>
             <button type="button" data-sample="canal" data-i18n="sample.canal.short">Canal de drenagem</button>
             <button type="button" data-sample="gemeo" data-i18n="sample.gemeo.short">Gêmeo digital</button>
+            <button type="button" data-sample="pucminas" data-i18n="sample.pucminas.short">PUC Minas</button>
             <button type="button" data-sample="topo" data-i18n="sample.topo.short">Fazenda fictícia</button>
             <label class="file-btn">
               <span data-i18n="action.import">Importar</span>
@@ -120,6 +121,32 @@
           <canvas id="cad"></canvas>
           <div id="view3d" hidden></div>
           <div id="bim3d" hidden></div>
+          <aside id="campus-drawer" class="campus-drawer" hidden>
+            <div class="campus-drawer-head">
+              <strong data-i18n="campus.buildings">Edificações</strong>
+              <button type="button" id="btn-campus-drawer-close" data-i18n="credits.close">Fechar</button>
+            </div>
+            <input id="campus-search-drawer" data-i18n-placeholder="campus.search" placeholder="Buscar edificação" />
+            <div id="campus-list-drawer" class="campus-list"></div>
+            <div id="campus-inspector-drawer" class="campus-card"></div>
+            <p id="campus-tree-note" class="hint" data-i18n="campus.noTrees">Nenhuma árvore isolada está publicada nos dados abertos deste campus.</p>
+          </aside>
+          <aside id="campus-photo" class="campus-photo" hidden>
+            <div class="campus-drawer-head">
+              <strong data-i18n="campus.photos">Fotos Mapillary</strong>
+              <button type="button" id="btn-campus-photo-close" data-i18n="credits.close">Fechar</button>
+            </div>
+            <iframe id="campus-photo-frame" title="Mapillary" allow="fullscreen; xr-spatial-tracking" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <div id="campus-photo-js" hidden></div>
+            <p id="campus-photo-meta"></p>
+            <p class="hint" data-i18n="campus.photoAttrib">Imagem © Mapillary / contribuidores, CC BY-SA 4.0</p>
+            <a id="campus-photo-link" target="_blank" rel="noopener noreferrer" data-i18n="campus.photoOpen">Abrir no Mapillary</a>
+            <button type="button" id="btn-campus-photo-go" data-i18n="campus.photoGo">Ir para a foto</button>
+            <label class="campus-token">
+              <span data-i18n="campus.photoToken">Token Mapillary (opcional, fica só neste navegador)</span>
+              <input id="campus-mapillary-token" type="password" autocomplete="off" />
+            </label>
+          </aside>
           <div id="bim-alert" class="bim-alert" hidden></div>
           <section id="profile-panel" class="profile" hidden>
             <div class="profile-head">
@@ -198,7 +225,14 @@
           </section>
           <section id="topo-panel" class="profile road-panel topo-panel" hidden></section>
           <section id="bim-panel" class="profile road-panel bim-panel" hidden>
-            <div class="profile-head">
+            <div id="campus-panel" hidden>
+              <div class="profile-head">
+                <strong data-i18n="campus.title">Campus Coração Eucarístico</strong>
+                <input id="campus-search-main" data-i18n-placeholder="campus.search" placeholder="Buscar edificação" />
+              </div>
+              <div id="campus-list-main" class="campus-list"></div>
+            </div>
+            <div class="profile-head" id="bim-twin-head">
               <strong data-i18n="bim.twin">Gêmeo digital</strong>
               <label><span data-i18n="bim.time">Linha do tempo</span> <input id="bim-time" type="range" min="0" max="47" value="47" /></label>
               <span id="bim-time-label">—</span>
@@ -237,7 +271,14 @@
 
           <section id="panel-bim" hidden>
             <h2 data-i18n="bim.title">BIM e gêmeo digital</h2>
-            <div class="stack">
+            <div id="campus-tools" class="stack" hidden>
+              <strong data-i18n="campus.buildings">Edificações</strong>
+              <input id="campus-search" data-i18n-placeholder="campus.search" placeholder="Buscar edificação" />
+              <div id="campus-list" class="campus-list"></div>
+              <div id="campus-sources" class="stats"></div>
+              <p class="hint" data-i18n="campus.help">Órbita, vista de cima, caminhada a 1,7 m ou bicicleta nos caminhos. Toque numa edificação, no nome flutuante, numa árvore ou numa área verde para abrir o inspetor.</p>
+            </div>
+            <div class="stack" id="bim-ifc-tools">
               <label class="file-btn dark"><span data-i18n="bim.import">Importar IFC (.ifc)</span>
                 <input id="bim-import" type="file" accept=".ifc,.IFC" hidden />
               </label>
@@ -609,7 +650,7 @@
           </form>
         </div>
       </footer>
-      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.3.3</p>
+      <p class="legal" data-i18n="legal">© 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT · v2.4.0</p>
     </div>
     <div id="sheet-backdrop" class="sheet-backdrop compact-only" hidden></div>
 
@@ -646,6 +687,10 @@
           <button type="button" data-sample="gemeo">
             <strong data-i18n="sample.gemeo.name">Gêmeo digital — drenagem e edificação exemplo</strong>
             <span data-i18n="sample.gemeo.blurb">Casa de operação IFC no terreno da bacia, canal, sensores e alerta de nível.</span>
+          </button>
+          <button type="button" data-sample="pucminas">
+            <strong data-i18n="sample.pucminas.name">PUC Minas — Campus Coração Eucarístico</strong>
+            <span data-i18n="sample.pucminas.blurb">Gêmeo 3D navegável do campus, com edificações nomeadas, esporte, piscina, museu e terreno.</span>
           </button>
           <button type="button" data-sample="topo">
             <strong data-i18n="sample.topo.name">Fazenda Fictícia Boa Vista — GeoCAD Topo</strong>
@@ -689,11 +734,11 @@
         <p><strong data-i18n="about.authorLabel">Autor e coordenação:</strong> <span data-i18n="about.author">Sandro Laudares</span></p>
         <p><strong data-i18n="about.contactLabel">Contato:</strong> <a href="mailto:Laudares@pucminas.br">Laudares@pucminas.br</a></p>
         <p data-i18n="about.affiliation">Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas</p>
-        <p data-i18n="about.version">Versão 2.3.3 — GeoCAD Civil + Topo + Canais + BIM</p>
+        <p data-i18n="about.version">Versão 2.4.0 — GeoCAD Civil + Topo + Canais + BIM</p>
         <p data-i18n="about.license">Licença MIT</p>
         <p><a href="https://github.com/sandrolaudares/geocad-civil">https://github.com/sandrolaudares/geocad-civil</a></p>
         <h3 data-i18n="credits.title">Créditos de terceiros</h3>
-        <p data-i18n="credits.lead">GeoCAD Civil v2.3.3 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
+        <p data-i18n="credits.lead">GeoCAD Civil v2.4.0 · © 2026 Grupo CNPq de Geocolaboração/Geovisualização — PUC Minas · Licença MIT.</p>
         <p data-i18n="credits.hydro">O módulo de hidrologia segue a abordagem publicada no projeto aberto lidar-rs, de Qiusheng Wu, e o artigo Wu, Lane, Prenger e Zhang, Open-source, high-performance nested depression delineation and fill-and-spill inundation simulation (EarthArXiv, DOI 10.31223/X5PN9K). A delineação por níveis também se apoia em Wu et al. (2019).</p>
         <p data-i18n="credits.license">O código-fonte do lidar-rs é MIT. O binário publicado desse projeto incorpora richdem sob GPL-3.0, por isso o GeoCAD Civil não redistribui esse binário: os algoritmos foram reimplementados no motor Rust MIT deste aplicativo. A leitura de LAS e LAZ usa o crate las (MIT) e o crate laz (Apache-2.0). COG/GeoTIFF usa geotiff.js (MIT), COPC usa copc (MIT) e laz-perf (Apache-2.0), e a reprojeção usa proj4js (MIT).</p>
         <p><span data-i18n="credits.refs">Referências:</span> <a href="https://github.com/opengeos/lidar-rs">github.com/opengeos/lidar-rs</a>, <a href="https://crates.io/crates/lidar">crates.io/crates/lidar</a>, <a href="https://lidar-rs.opengeos.org">lidar-rs.opengeos.org</a>.</p>

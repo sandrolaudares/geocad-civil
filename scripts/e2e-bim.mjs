@@ -22,7 +22,7 @@ await page.setViewport({ width: 1600, height: 1000 });
 await page.goto(`${base}${base.includes("?") ? "&" : "?"}lang=en`, { waitUntil: "networkidle0", timeout: 60000 });
 await page.waitForFunction(() => (document.querySelector("#engine-badge")?.textContent || "").includes("WASM"), { timeout: 30000 });
 const version = await page.$eval(".brand div span", (el) => el.textContent || "");
-if (!version.includes("2.3.3")) errors.push(`version ${version}`);
+if (!version.includes("2.4.0")) errors.push(`version ${version}`);
 
 await page.click('.welcome-card [data-sample="gemeo"]');
 await page.waitForFunction(() => window.geocadBim && window.geocadBim.catalog() && window.geocadBim.catalog().elementCount > 10 && window.geocadBim.stats().ms > 0, { timeout: 60000 });
