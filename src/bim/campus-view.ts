@@ -5,10 +5,12 @@ import { VRButton } from "three/examples/jsm/webxr/VRButton.js";
 import {
   areaDisplayName,
   buildingDisplayName,
+  photoUtm,
   sampleTerrainZ,
   type CampusArea,
   type CampusBuilding,
   type CampusBundle,
+  type CampusPhoto,
   type CampusPick,
 } from "./campus-data";
 
@@ -51,7 +53,12 @@ export class CampusView {
   private hud: HTMLElement | null = null;
   private mini: HTMLCanvasElement | null = null;
   private vrBound = false;
+  private photos: CampusPhoto[] = [];
+  private photoLayer = true;
+  private photoGroup = new THREE.Group();
+  private selectedPhotoId: string | null = null;
   onPick: ((pick: CampusPick | null) => void) | null = null;
+  onPhoto: ((photo: CampusPhoto) => void) | null = null;
   onMode: ((mode: CampusNavMode) => void) | null = null;
 
   constructor(private host: HTMLElement) {}
@@ -62,7 +69,8 @@ export class CampusView {
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setClearColor("#8fb7d4", 1);
-      renderer.shadowMap.enabled = false;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.xr.enabled = true;
       renderer.domElement.style.touchAction = "none";
       renderer.domElement.className = "campus-gl";
@@ -82,11 +90,19 @@ export class CampusView {
       controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
       controls.maxPolarAngle = Math.PI * 0.49;
 
-      this.scene.background = new THREE.Color("#8fb7d4");
-      this.scene.fog = new THREE.Fog("#c5d8e6", 280, 1400);
-      this.scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x6d7a52, 0.72));
-      const sun = new THREE.DirectionalLight(0xfff1d2, 1.15);
-      sun.position.set(180, 260, 90);
+      this.scene.background = skyTexture();
+      this.scene.fog = new THREE.Fog("#d5e4ef", 420, 1800);
+      this.scene.add(new THREE.HemisphereLight(0xf2f7ff, 0x8d8678, 0.78));
+      const sun = new THREE.DirectionalLight(0xfff4de, 1.25);
+      sun.position.set(220, 340, 140);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.near = 20;
+      sun.shadow.camera.far = 1400;
+      sun.shadow.camera.left = -500;
+      sun.shadow.camera.right = 500;
+      sun.shadow.camera.top = 500;
+      sun.shadow.camera.bottom = -500;
       this.scene.add(sun);
       const fill = new THREE.DirectionalLight(0xb9d4ea, 0.28);
       fill.position.set(-120, 80, -60);
@@ -152,6 +168,7 @@ export class CampusView {
     this.buildPaths(bundle);
     this.buildBuildings(bundle);
     this.buildTrees(bundle);
+    this.buildPhotos();
     this.indexPaths(bundle);
     this.setMode("orbit");
     this.frameCampus();
@@ -168,8 +185,75 @@ export class CampusView {
       if (!mesh.isMesh || !mesh.userData.buildingId) return;
       const mat = mesh.material as THREE.MeshLambertMaterial;
       if (!mat || !mat.emissive) return;
-      mat.emissive.setHex(mesh.userData.buildingId === id ? 0x3a3010 : 0x000000);
+      mat.emissive.setHex(mesh.userData.buildingId === id ? 0xc4a15a : 0x000000);
     });
+  }
+
+  setPhotos(photos: CampusPhoto[]): void {
+    this.photos = photos;
+    if (this.bundle) this.buildPhotos();
+    this.drawMini();
+  }
+
+  setPhotoLayer(on: boolean): void {
+    this.photoLayer = on;
+    this.photoGroup.visible = on;
+    this.drawMini();
+    this.syncHud();
+  }
+
+  photoLayerOn(): boolean {
+    return this.photoLayer;
+  }
+
+  nearestPhoto(): CampusPhoto | null {
+    if (!this.photos.length || !this.bundle) return null;
+    const walking = this.mode === "walk" || this.mode === "cycle";
+    const e = (walking ? this.eye.x : this.camera?.position.x ?? 0) + this.origin.e;
+    const n = this.origin.n - (walking ? this.eye.z : this.camera?.position.z ?? 0);
+    const heading = walking ? yawToCompass(this.yaw) : null;
+    let best: { photo: CampusPhoto; score: number } | null = null;
+    for (const photo of this.photos) {
+      const [pe, pn] = photoUtm(photo);
+      const d = Math.hypot(pe - e, pn - n);
+      if (d > 80) continue;
+      let score = d;
+      if (heading != null && photo.compass_angle != null) {
+        const diff = Math.abs(((photo.compass_angle - heading + 540) % 360) - 180);
+        score += diff * 0.35;
+      }
+      if (!best || score < best.score) best = { photo, score };
+    }
+    return best?.photo ?? null;
+  }
+
+  goToPhoto(id: string): void {
+    const photo = this.photos.find((p) => p.id === id);
+    if (!photo || !this.bundle) return;
+    const [pe, pn] = photoUtm(photo);
+    const heading = ((photo.compass_angle ?? 0) * Math.PI) / 180;
+    const e = pe - Math.sin(heading) * 3;
+    const n = pn - Math.cos(heading) * 3;
+    const z = sampleTerrainZ(this.bundle.terrain, e, n);
+    if (this.mode !== "walk" && this.mode !== "cycle") this.setMode("walk");
+    this.eye.copy(this.toScene(e, n, z + 1.7));
+    this.yaw = compassToYaw(photo.compass_angle ?? 0);
+    this.pitch = -0.04;
+    this.applyLook();
+    this.selectedPhotoId = id;
+    this.syncHud();
+  }
+
+  frameArea(kind: string): void {
+    const area = this.bundle?.areas.find((a) => a.kind === kind);
+    if (!area || !this.camera || !this.controls || !this.bundle) return;
+    const [e, n] = area.centroid;
+    const z = area.baseZ ?? sampleTerrainZ(this.bundle.terrain, e, n);
+    const target = this.toScene(e, n, z + 2);
+    this.setMode("orbit");
+    this.controls.target.copy(target);
+    this.camera.position.set(target.x + 70, target.y + 55, target.z + 80);
+    this.controls.update();
   }
 
   flyToBuilding(id: string): void {
@@ -186,7 +270,7 @@ export class CampusView {
       this.applyLook();
     } else {
       this.controls.target.copy(target);
-      this.camera.position.set(target.x + 42, target.y + 28, target.z + 48);
+      this.camera.position.set(target.x + 78, target.y + 46, target.z + 92);
       this.controls.update();
     }
     this.setSelected(id);
@@ -203,7 +287,7 @@ export class CampusView {
       this.eye.copy(start);
       const target = this.toScene(this.origin.e, this.origin.n + 40, sampleTerrainZ(this.bundle.terrain, this.origin.e, this.origin.n) + 4);
       this.yaw = Math.atan2(target.x - this.eye.x, target.z - this.eye.z);
-      this.pitch = -0.18;
+      this.pitch = -0.06;
       this.applyLook();
     } else if (mode === "top") {
       const t = this.controls.target.clone();
@@ -212,6 +296,7 @@ export class CampusView {
       this.controls.update();
     } else {
       this.controls.maxPolarAngle = Math.PI * 0.49;
+      this.frameCampus();
     }
     this.syncHud();
     this.onMode?.(mode);
@@ -253,8 +338,8 @@ export class CampusView {
     for (const path of bundle.paths) {
       for (const p of path.rings[0] ?? []) {
         const d = Math.hypot(p[0] - anchor[0], p[1] - anchor[1]);
-        if (d < 22 || d > 70) continue;
-        if (this.insideBuilding(p[0], p[1]) || this.nearBuilding(p[0], p[1], 14)) continue;
+        if (d < 28 || d > 90) continue;
+        if (this.insideBuilding(p[0], p[1]) || this.nearBuilding(p[0], p[1], 24)) continue;
         if (!best || Math.abs(d - 32) < Math.abs(best.d - 32)) best = { x: p[0], y: p[1], d };
       }
     }
@@ -279,7 +364,13 @@ export class CampusView {
       e += (dx / len) * 4;
       n += (dy / len) * 4;
     }
-    const z = sampleTerrainZ(bundle.terrain, e, n);
+    const z = Math.max(
+      sampleTerrainZ(bundle.terrain, e, n),
+      sampleTerrainZ(bundle.terrain, e + 4, n),
+      sampleTerrainZ(bundle.terrain, e - 4, n),
+      sampleTerrainZ(bundle.terrain, e, n + 4),
+      sampleTerrainZ(bundle.terrain, e, n - 4),
+    );
     return this.toScene(e, n, z + 1.7);
   }
 
@@ -351,7 +442,7 @@ export class CampusView {
           const p = this.toScene(e, n, z);
           positions.push(p.x, p.y, p.z);
           const u = (z - t.minZ) / span;
-          color.setRGB(0.42 + u * 0.18, 0.52 + u * 0.12, 0.32 + u * 0.08);
+          color.setRGB(0.72 + u * 0.06, 0.69 + u * 0.05, 0.62 + u * 0.04);
           colors.push(color.r, color.g, color.b);
         }
       }
@@ -362,6 +453,7 @@ export class CampusView {
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
     mesh.userData.terrain = true;
+    mesh.receiveShadow = true;
     this.root.add(mesh);
   }
 
@@ -376,8 +468,10 @@ export class CampusView {
 
   private buildAreas(bundle: CampusBundle): void {
     for (const area of bundle.areas) {
-      const mesh = this.polygonMesh(area.rings[0], area.holes ?? [], bundle, areaColor(area), 0.18, area.kind === "pool");
+      const lift = area.kind === "pitch" || area.kind === "track" || area.kind === "pool" || area.kind === "parking" ? 0.35 : 0.16;
+      const mesh = this.polygonMesh(area.rings[0], area.holes ?? [], bundle, areaColor(area), lift, true, area.baseZ);
       if (!mesh) continue;
+      mesh.receiveShadow = true;
       mesh.userData.pick = { type: "area", feature: area } satisfies CampusPick;
       this.pickables.push(mesh);
       this.root.add(mesh);
@@ -387,7 +481,7 @@ export class CampusView {
   }
 
   private addWater(area: CampusArea, bundle: CampusBundle): void {
-    const mesh = this.polygonMesh(area.rings[0], [], bundle, 0x2f8fbf, 0.08, true);
+    const mesh = this.polygonMesh(area.rings[0], [], bundle, 0x1f7fb8, 0.42, true, area.baseZ);
     if (!mesh) return;
     const mat = mesh.material as THREE.MeshLambertMaterial;
     mat.transparent = true;
@@ -408,7 +502,8 @@ export class CampusView {
     }
     const cx = (minE + maxE) / 2;
     const cy = (minN + maxN) / 2;
-    const zAt = (e: number, n: number) => sampleTerrainZ(bundle.terrain, e, n) + 0.28;
+    const base = area.baseZ ?? sampleTerrainZ(bundle.terrain, cx, cy);
+    const zAt = (_e: number, _n: number) => base + 0.48;
     const line = (pts: [number, number][]) => {
       const v = pts.map(([e, n]) => this.toScene(e, n, zAt(e, n)));
       const geo = new THREE.BufferGeometry().setFromPoints(v);
@@ -488,7 +583,7 @@ export class CampusView {
     for (const building of bundle.buildings) {
       const ring = building.rings[0];
       if (!ring || ring.length < 3) continue;
-      const base = sampleTerrainZ(bundle.terrain, building.centroid[0], building.centroid[1]);
+      const base = building.baseZ ?? sampleTerrainZ(bundle.terrain, building.centroid[0], building.centroid[1]);
       const shape = new THREE.Shape();
       ring.forEach((p, i) => {
         const x = p[0] - this.origin.e;
@@ -512,6 +607,8 @@ export class CampusView {
       const mat = new THREE.MeshLambertMaterial({ color: facade });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.y = base - this.origin.z;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       mesh.userData.buildingId = building.id;
       mesh.userData.pick = { type: "building", feature: building } satisfies CampusPick;
       this.pickables.push(mesh);
@@ -523,6 +620,7 @@ export class CampusView {
       );
       roof.rotateX(-Math.PI / 2);
       roof.position.y = base - this.origin.z + building.heightM + 0.05;
+      roof.castShadow = true;
       roof.userData.buildingId = building.id;
       roof.userData.pick = mesh.userData.pick;
       this.pickables.push(roof);
@@ -532,6 +630,7 @@ export class CampusView {
       pin.type = "button";
       pin.className = "campus-pin" + (building.labelKind === "unnamed" ? " unnamed" : "");
       if (building.tags.tourism === "museum") pin.classList.add("museum");
+      if (building.tags.amenity === "library" || /biblioteca/i.test(building.label)) pin.classList.add("library");
       pin.textContent = buildingDisplayName(building);
       pin.title = buildingDisplayName(building);
       pin.addEventListener("click", (ev) => {
@@ -546,6 +645,48 @@ export class CampusView {
       this.root.add(label);
       this.labels.push({ obj: label, building, el: pin });
     }
+  }
+
+  private buildPhotos(): void {
+    this.pickables = this.pickables.filter((obj) => !obj.userData.pickPhoto);
+    this.root.remove(this.photoGroup);
+    this.photoGroup.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+    });
+    this.photoGroup = new THREE.Group();
+    this.photoGroup.visible = this.photoLayer;
+    if (!this.bundle || !this.photos.length) {
+      this.root.add(this.photoGroup);
+      return;
+    }
+    const bodyGeo = new THREE.SphereGeometry(0.28, 8, 6);
+    const coneGeo = new THREE.ConeGeometry(0.18, 0.9, 8);
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1d4e89 });
+    const coneMat = new THREE.MeshLambertMaterial({ color: 0xf4d35e });
+    const bodies = new THREE.InstancedMesh(bodyGeo, bodyMat, this.photos.length);
+    const cones = new THREE.InstancedMesh(coneGeo, coneMat, this.photos.length);
+    const dummy = new THREE.Object3D();
+    this.photos.forEach((photo, i) => {
+      const [e, n] = photoUtm(photo);
+      const z = sampleTerrainZ(this.bundle!.terrain, e, n) + 1.55;
+      dummy.position.copy(this.toScene(e, n, z));
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      bodies.setMatrixAt(i, dummy.matrix);
+      const yaw = compassToYaw(photo.compass_angle ?? 0);
+      dummy.position.copy(this.toScene(e + Math.sin((photo.compass_angle ?? 0) * Math.PI / 180) * 1.3, n + Math.cos((photo.compass_angle ?? 0) * Math.PI / 180) * 1.3, z));
+      dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)));
+      dummy.updateMatrix();
+      cones.setMatrixAt(i, dummy.matrix);
+    });
+    bodies.userData.photos = this.photos;
+    cones.userData.photos = this.photos;
+    bodies.userData.pickPhoto = true;
+    cones.userData.pickPhoto = true;
+    this.pickables.push(bodies, cones);
+    this.photoGroup.add(bodies, cones);
+    this.root.add(this.photoGroup);
   }
 
   private buildTrees(bundle: CampusBundle): void {
@@ -579,6 +720,7 @@ export class CampusView {
     color: number,
     lift: number,
     flat: boolean,
+    baseZ?: number,
   ): THREE.Mesh | null {
     if (!ring || ring.length < 3) return null;
     const shape = new THREE.Shape();
@@ -602,9 +744,7 @@ export class CampusView {
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
     mesh.rotation.x = -Math.PI / 2;
     const c = ringCentroid(ring);
-    const z = flat
-      ? sampleTerrainZ(bundle.terrain, c[0], c[1]) + lift
-      : sampleTerrainZ(bundle.terrain, c[0], c[1]) + lift;
+    const z = (baseZ ?? sampleTerrainZ(bundle.terrain, c[0], c[1])) + lift;
     mesh.position.y = z - this.origin.z;
     return mesh;
   }
@@ -654,9 +794,17 @@ export class CampusView {
     this.pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.pickables, false);
-    const hit = hits.find((h) => h.object.userData.pick || h.object.userData.trees);
+    const hit = hits.find((h) => h.object.userData.pick || h.object.userData.trees || (this.photoLayer && h.object.userData.pickPhoto));
     if (!hit) {
       this.onPick?.(null);
+      return;
+    }
+    if (hit.object.userData.pickPhoto && hit.instanceId != null) {
+      const photo = hit.object.userData.photos[hit.instanceId] as CampusPhoto | undefined;
+      if (photo) {
+        this.selectedPhotoId = photo.id;
+        this.onPhoto?.(photo);
+      }
       return;
     }
     if (hit.object.userData.trees && hit.instanceId != null) {
@@ -682,6 +830,10 @@ export class CampusView {
         <button type="button" data-campus-mode="walk"></button>
         <button type="button" data-campus-mode="cycle"></button>
         <button type="button" data-campus-vr></button>
+        <button type="button" data-campus-immersive></button>
+        <button type="button" data-campus-drawer></button>
+        <button type="button" data-campus-photos></button>
+        <button type="button" data-campus-photo-near hidden></button>
       </div>
       <canvas class="campus-mini" width="160" height="160" aria-hidden="true"></canvas>
       <div class="campus-joy" hidden>
@@ -694,6 +846,24 @@ export class CampusView {
     this.mini = hud.querySelector("canvas");
     hud.querySelectorAll<HTMLButtonElement>("[data-campus-mode]").forEach((btn) => {
       btn.addEventListener("click", () => this.setMode(btn.dataset.campusMode as CampusNavMode));
+    });
+    hud.querySelector("[data-campus-immersive]")?.addEventListener("click", () => {
+      document.getElementById("app")?.classList.toggle("campus-immersive");
+      this.resize();
+      this.syncHud();
+    });
+    hud.querySelector("[data-campus-drawer]")?.addEventListener("click", () => {
+      document.getElementById("campus-drawer")?.classList.toggle("open");
+    });
+    hud.querySelector("[data-campus-photos]")?.addEventListener("click", () => {
+      this.setPhotoLayer(!this.photoLayer);
+    });
+    hud.querySelector("[data-campus-photo-near]")?.addEventListener("click", () => {
+      const photo = this.nearestPhoto();
+      if (photo) {
+        this.selectedPhotoId = photo.id;
+        this.onPhoto?.(photo);
+      }
     });
     const vrBtn = hud.querySelector<HTMLButtonElement>("[data-campus-vr]");
     vrBtn?.addEventListener("click", async () => {
@@ -741,13 +911,27 @@ export class CampusView {
     });
     const vr = this.hud.querySelector<HTMLButtonElement>("[data-campus-vr]");
     if (vr) vr.textContent = this.hud.dataset.vr || "VR";
+    const immersive = this.hud.querySelector<HTMLButtonElement>("[data-campus-immersive]");
+    if (immersive) immersive.textContent = this.hud.dataset.immersive || "Full screen";
+    const drawer = this.hud.querySelector<HTMLButtonElement>("[data-campus-drawer]");
+    if (drawer) drawer.textContent = this.hud.dataset.drawer || "Buildings";
+    const photos = this.hud.querySelector<HTMLButtonElement>("[data-campus-photos]");
+    if (photos) {
+      photos.textContent = this.hud.dataset.photos || "Mapillary";
+      photos.classList.toggle("active", this.photoLayer);
+    }
+    const near = this.hud.querySelector<HTMLButtonElement>("[data-campus-photo-near]");
+    if (near) {
+      near.textContent = this.hud.dataset.photoNear || "Nearest photo";
+      near.hidden = !(this.mode === "walk" || this.mode === "cycle") || !this.photoLayer;
+    }
     const attrib = this.hud.querySelector(".campus-attrib");
     if (attrib) attrib.textContent = this.hud.dataset.attrib || "";
     const joy = this.hud.querySelector<HTMLElement>(".campus-joy");
     if (joy) joy.hidden = !(this.mode === "walk" || this.mode === "cycle") || !window.matchMedia("(pointer: coarse)").matches;
   }
 
-  setHudText(text: { orbit: string; top: string; walk: string; cycle: string; vr: string; attrib: string }): void {
+  setHudText(text: { orbit: string; top: string; walk: string; cycle: string; vr: string; attrib: string; immersive?: string; drawer?: string; photos?: string; photoNear?: string }): void {
     if (!this.hud) this.ensureHud();
     if (!this.hud) return;
     this.hud.dataset.orbit = text.orbit;
@@ -756,6 +940,10 @@ export class CampusView {
     this.hud.dataset.cycle = text.cycle;
     this.hud.dataset.vr = text.vr;
     this.hud.dataset.attrib = text.attrib;
+    if (text.immersive) this.hud.dataset.immersive = text.immersive;
+    if (text.drawer) this.hud.dataset.drawer = text.drawer;
+    if (text.photos) this.hud.dataset.photos = text.photos;
+    if (text.photoNear) this.hud.dataset.photoNear = text.photoNear;
     this.syncHud();
   }
 
@@ -798,6 +986,7 @@ export class CampusView {
       if (this.mode === "walk" || this.mode === "cycle") this.stepWalk(dt);
       else this.controls?.update();
       this.updateLabelVisibility();
+      this.updatePhotoVisibility();
       this.drawMini();
       this.renderer.render(this.scene, this.camera);
       this.labelRenderer?.render(this.scene, this.camera);
@@ -831,7 +1020,13 @@ export class CampusView {
       }
     }
     const eyeH = this.mode === "cycle" ? 1.55 : 1.7;
-    const z = sampleTerrainZ(this.bundle.terrain, e, n) + eyeH;
+    const z = Math.max(
+      sampleTerrainZ(this.bundle.terrain, e, n),
+      sampleTerrainZ(this.bundle.terrain, e + 3, n),
+      sampleTerrainZ(this.bundle.terrain, e - 3, n),
+      sampleTerrainZ(this.bundle.terrain, e, n + 3),
+      sampleTerrainZ(this.bundle.terrain, e, n - 3),
+    ) + eyeH;
     this.eye.copy(this.toScene(e, n, z));
     this.applyLook();
   }
@@ -856,18 +1051,46 @@ export class CampusView {
     this.camera.lookAt(look);
   }
 
+  private updatePhotoVisibility(): void {
+    if (!this.photoLayer) {
+      this.photoGroup.visible = false;
+      return;
+    }
+    if (this.mode !== "walk" && this.mode !== "cycle") {
+      this.photoGroup.visible = true;
+      return;
+    }
+    const e = this.eye.x + this.origin.e;
+    const n = this.origin.n - this.eye.z;
+    const close = this.photos.some((photo) => {
+      const [pe, pn] = photoUtm(photo);
+      return Math.hypot(pe - e, pn - n) < 8;
+    });
+    this.photoGroup.visible = !close;
+  }
+
   private updateLabelVisibility(): void {
     if (!this.camera) return;
     const cam = this.camera.position;
     const ranked = this.labels
       .map((item) => ({ item, d: item.obj.position.distanceTo(cam) }))
       .sort((a, b) => a.d - b.d);
-    const maxShow = this.mode === "walk" || this.mode === "cycle" ? 12 : 28;
-    const maxDist = this.mode === "walk" || this.mode === "cycle" ? 140 : 900;
+    const maxShow = this.mode === "walk" || this.mode === "cycle" ? 14 : 42;
+    const maxDist = this.mode === "walk" || this.mode === "cycle" ? 160 : 1400;
+    const placed: { x: number; y: number }[] = [];
+    const width = this.host.clientWidth || 1;
+    const height = this.host.clientHeight || 1;
     ranked.forEach((row, i) => {
       const selected = row.item.building.id === this.selectedId;
-      const museum = row.item.building.tags.tourism === "museum";
-      const show = selected || museum || (row.d < maxDist && i < maxShow);
+      const landmark = row.item.building.tags.tourism === "museum" || row.item.building.tags.amenity === "library" || /biblioteca/i.test(row.item.building.label);
+      let show = selected || landmark || (row.d < maxDist && i < maxShow);
+      if (show && this.camera) {
+        const projected = row.item.obj.position.clone().project(this.camera);
+        const sx = (projected.x * 0.5 + 0.5) * width;
+        const sy = (-projected.y * 0.5 + 0.5) * height;
+        if (!selected && !landmark && placed.some((p) => Math.hypot(p.x - sx, p.y - sy) < 78)) show = false;
+        if (show) placed.push({ x: sx, y: sy });
+      }
       row.item.el.hidden = !show;
       row.item.el.style.display = show ? "" : "none";
       row.item.obj.visible = show;
@@ -914,6 +1137,23 @@ export class CampusView {
     }
     const e = this.camera.position.x + this.origin.e;
     const n = this.origin.n - this.camera.position.z;
+    if (this.photoLayer) {
+      ctx.fillStyle = "#1d4e89";
+      ctx.strokeStyle = "#c4a15a";
+      for (const photo of this.photos) {
+        const [pe, pn] = photoUtm(photo);
+        const x = X(pe);
+        const y = Y(pn);
+        ctx.beginPath();
+        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        const ang = ((photo.compass_angle ?? 0) * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.sin(ang) * 5, y - Math.cos(ang) * 5);
+        ctx.stroke();
+      }
+    }
     ctx.fillStyle = "#9c3b2e";
     ctx.beginPath();
     ctx.arc(X(e), Y(n), 3.5, 0, Math.PI * 2);
@@ -951,6 +1191,33 @@ function distToSegment(px: number, py: number, ax: number, ay: number, bx: numbe
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
+function compassToYaw(deg: number): number {
+  const rad = (deg * Math.PI) / 180;
+  return Math.atan2(Math.sin(rad), -Math.cos(rad));
+}
+
+function yawToCompass(yaw: number): number {
+  const east = Math.sin(yaw);
+  const north = -Math.cos(yaw);
+  return ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+}
+
+function skyTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 16;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createLinearGradient(0, 0, 0, 256);
+  gradient.addColorStop(0, "#6ea4cc");
+  gradient.addColorStop(0.55, "#b9d4e8");
+  gradient.addColorStop(1, "#e7eef2");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 16, 256);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function ringCentroid(ring: number[][]): [number, number] {
   let e = 0;
   let n = 0;
@@ -976,14 +1243,14 @@ function roofColor(building: CampusBuilding): number {
 function areaColor(area: CampusArea): number {
   if (area.kind === "pool") return 0xd7e4ea;
   if (area.kind === "pitch") {
-    if (area.tags.surface === "grass") return 0x3f8a45;
-    if (area.tags.surface === "asphalt") return 0x5d6660;
-    if (area.tags.surface === "concrete") return 0x8b9088;
-    return 0x4f7d4a;
+    if (area.tags.surface === "grass") return 0x2f9a45;
+    if (area.tags.surface === "asphalt") return 0x3f6f8a;
+    if (area.tags.surface === "concrete") return 0xc4a15a;
+    return 0x3d8f4e;
   }
-  if (area.kind === "track") return 0xb85a3a;
-  if (area.kind === "parking") return 0x6d7270;
-  if (area.kind === "green") return 0x5f9a55;
+  if (area.kind === "track") return 0xc4512c;
+  if (area.kind === "parking") return 0x4e5558;
+  if (area.kind === "green") return 0x4f9a4a;
   if (area.kind === "water") return 0x3d86b0;
   return 0x7aa36a;
 }

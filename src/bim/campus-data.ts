@@ -1,3 +1,5 @@
+import proj4 from "proj4";
+import { crsDefinition } from "../crs";
 import { getLang } from "../i18n";
 
 export interface CampusSource {
@@ -30,6 +32,7 @@ export interface CampusBuilding {
   surveyed: string;
   centroid: [number, number];
   areaM2: number;
+  baseZ?: number;
   pbh?: {
     idEdif?: number;
     areaM2?: number;
@@ -52,6 +55,7 @@ export interface CampusArea {
   surveyed: string;
   centroid: [number, number];
   areaM2: number;
+  baseZ?: number;
 }
 
 export interface CampusPath {
@@ -110,11 +114,41 @@ export interface CampusBundle {
   sources: CampusSource[];
 }
 
+export interface CampusPhoto {
+  id: string;
+  lon: number;
+  lat: number;
+  captured_at: number | null;
+  compass_angle: number | null;
+  creator: string;
+  sequence: string;
+}
+
+export interface CampusPhotoBundle {
+  source: string;
+  license: string;
+  attribution: string;
+  filter: {
+    input: number;
+    insideCampus: number;
+    insideOrBuffer20m: number;
+    kept: number;
+    keptInside: number;
+    spacingM: number;
+    bufferM: number;
+  };
+  creators: Record<string, number>;
+  dateMin: string | null;
+  dateMax: string | null;
+  images: CampusPhoto[];
+}
+
 export type CampusPick =
   | { type: "building"; feature: CampusBuilding }
   | { type: "area"; feature: CampusArea }
   | { type: "tree"; feature: CampusTree }
-  | { type: "path"; feature: CampusPath };
+  | { type: "path"; feature: CampusPath }
+  | { type: "photo"; feature: CampusPhoto };
 
 let cached: CampusBundle | null = null;
 let loading: Promise<CampusBundle> | null = null;
@@ -141,6 +175,24 @@ export async function loadCampusBundle(): Promise<CampusBundle> {
       });
   }
   return loading;
+}
+
+let photoCache: CampusPhotoBundle | null = null;
+
+export async function loadCampusPhotos(): Promise<CampusPhotoBundle> {
+  if (photoCache) return photoCache;
+  const url = new URL("samples/puc-minas/mapillary.json", window.location.href).toString();
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`mapillary bundle ${res.status}`);
+  photoCache = (await res.json()) as CampusPhotoBundle;
+  return photoCache;
+}
+
+export function photoUtm(photo: CampusPhoto): [number, number] {
+  crsDefinition("EPSG:4326");
+  crsDefinition("EPSG:31983");
+  const [e, n] = proj4("EPSG:4326", "EPSG:31983", [photo.lon, photo.lat]) as [number, number];
+  return [e, n];
 }
 
 export function buildingDisplayName(building: CampusBuilding): string {

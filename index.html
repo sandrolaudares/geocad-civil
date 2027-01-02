@@ -121,6 +121,32 @@
           <canvas id="cad"></canvas>
           <div id="view3d" hidden></div>
           <div id="bim3d" hidden></div>
+          <aside id="campus-drawer" class="campus-drawer" hidden>
+            <div class="campus-drawer-head">
+              <strong data-i18n="campus.buildings">Edificações</strong>
+              <button type="button" id="btn-campus-drawer-close" data-i18n="credits.close">Fechar</button>
+            </div>
+            <input id="campus-search-drawer" data-i18n-placeholder="campus.search" placeholder="Buscar edificação" />
+            <div id="campus-list-drawer" class="campus-list"></div>
+            <div id="campus-inspector-drawer" class="campus-card"></div>
+            <p id="campus-tree-note" class="hint" data-i18n="campus.noTrees">Nenhuma árvore isolada está publicada nos dados abertos deste campus.</p>
+          </aside>
+          <aside id="campus-photo" class="campus-photo" hidden>
+            <div class="campus-drawer-head">
+              <strong data-i18n="campus.photos">Fotos Mapillary</strong>
+              <button type="button" id="btn-campus-photo-close" data-i18n="credits.close">Fechar</button>
+            </div>
+            <iframe id="campus-photo-frame" title="Mapillary" allow="fullscreen; xr-spatial-tracking" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <div id="campus-photo-js" hidden></div>
+            <p id="campus-photo-meta"></p>
+            <p class="hint" data-i18n="campus.photoAttrib">Imagem © Mapillary / contribuidores, CC BY-SA 4.0</p>
+            <a id="campus-photo-link" target="_blank" rel="noopener noreferrer" data-i18n="campus.photoOpen">Abrir no Mapillary</a>
+            <button type="button" id="btn-campus-photo-go" data-i18n="campus.photoGo">Ir para a foto</button>
+            <label class="campus-token">
+              <span data-i18n="campus.photoToken">Token Mapillary (opcional, fica só neste navegador)</span>
+              <input id="campus-mapillary-token" type="password" autocomplete="off" />
+            </label>
+          </aside>
           <div id="bim-alert" class="bim-alert" hidden></div>
           <section id="profile-panel" class="profile" hidden>
             <div class="profile-head">

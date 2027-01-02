@@ -97,10 +97,11 @@ O exemplo **PUC Minas — Campus Coração Eucarístico** abre com `?sample=puc-
 Fontes do campus, todas abertas:
 - Limite, edificações, caminhos, campos, quadras, pista, piscina, estacionamentos, praças e áreas verdes: OpenStreetMap, licença ODbL, © OpenStreetMap contributors. Extração de 2 jan 2027; o nó mais recente do recorte é de 6 nov 2026.
 - Altura estimada e identificador municipal das edificações: Prodabel / Prefeitura de Belo Horizonte, camada EDIFICACAO, CC BY, levantamento aerofotogramétrico de 2015. A altura PBH é estimativa fotogramétrica e aparece marcada como estimada. Sem altura OSM nem PBH, usa-se um padrão de 8 m, também marcado como estimado.
-- Terreno: Copernicus DEM GLO-30, modelo de superfície de 30 m, com atribuição Copernicus. As curvas de nível de 1 m da PBH (CC BY) foram consultadas, mas o GetFeature do WFS expirou nesta extração; o MDT 2015 está catalogado sem URL direta de arquivo aberto.
+- Terreno: curvas de nível de 1 m da PBH / Prodabel (CC BY), interpoladas em grade de 5 m e aplainadas sob edificações, campos, piscina e estacionamentos. O MDT 2015 está catalogado sem URL direta de arquivo aberto. Se o WFS de curvas falhar, o pipeline tenta ANADEM e, por último, Copernicus GLO-30.
 - Árvores isoladas: nenhum nó `natural=tree` no campus neste recorte, e o inventário municipal SIIA-BH não está publicado como download aberto. Nenhuma árvore foi inventada.
+- Fotos de rua: Mapillary, CC BY-SA 4.0, atribuição “Imagem © Mapillary / contribuidores, CC BY-SA 4.0”. O recorte bruto tinha 14 936 imagens. 34 caem dentro do limite do campus (25 jan 2021 a 22 mai 2021; 32 de kaart_1 e 2 de EngMurilloCarvalho). Com 20 m de folga nas ruas de acesso ficam 1 053; depois de rarear a cerca de 8 m por sequência, o exemplo guarda 489 pontos em `mapillary.json`, só com id, lon/lat, data, rumo, autor e sequência. A foto abre pelo embed oficial, sem token no repositório. Um visualizador MapillaryJS só liga se a pessoa colar o próprio token, guardado no navegador.
 
-Para repetir a extração: `python3 scripts/fetch-puc-minas.py`.
+Para repetir a extração: `python3 scripts/fetch-puc-minas.py` e `python3 scripts/filter-puc-mapillary.py`.
 
 Oito projetos de exemplo acompanham o aplicativo, além da fazenda fictícia: Loteamento Serra Verde, Trecho Rodoviário MG-010, Rodovia Vicinal — Estrada do Parque (600 m), Loteamento Completo — Platô Industrial + Rede de Drenagem, Bacias Aninhadas — Depressões e Fill-Spill, Canal de drenagem — bacia exemplo, Gêmeo digital — drenagem e edificação exemplo e PUC Minas — Campus Coração Eucarístico.
 

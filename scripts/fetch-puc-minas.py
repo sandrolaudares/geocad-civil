@@ -75,9 +75,14 @@ def fetch(url: str, dest: str, data: bytes | None = None, timeout: int = 120, re
         # Drop truncated or HTML error bodies left by a previous failed run.
         with open(dest, "rb") as fh:
             head = fh.read(32).lstrip()
-        if head.startswith(b"{") or head.startswith(b"<") or dest.endswith(".tif") or dest.endswith(".osm"):
+        if dest.endswith(".json"):
+            if head.startswith(b"{"):
+                return
+            os.remove(dest)
+        elif head.startswith(b"<") or dest.endswith(".tif") or dest.endswith(".osm"):
             return
-        os.remove(dest)
+        else:
+            os.remove(dest)
     last_err: Exception | None = None
     tmp = dest + ".part"
     for attempt in range(retries):
@@ -258,8 +263,43 @@ def wfs_url(layer: str, bbox: tuple[float, float, float, float], start: int, cou
         "service=WFS&version=1.1.0&request=GetFeature"
         f"&typeName={layer}&outputFormat=application/json&srsName=EPSG:4326"
         f"&bbox={west},{south},{east},{north},EPSG:4326"
-        f"&maxFeatures={count}&startIndex={start}"
+        f"&maxFeatures={count}" + (f"&startIndex={start}" if start else "")
     )
+
+
+def fetch_wfs_tiles(layer: str, bbox: tuple[float, float, float, float], depth: int = 0) -> list[dict]:
+    """Fetch a WFS layer by splitting the bbox. startIndex stalls on the PBH contour service."""
+    west, south, east, north = bbox
+    key = f"{west:.6f}_{south:.6f}_{east:.6f}_{north:.6f}".replace("-", "m").replace(".", "p")
+    dest = os.path.join(CACHE, f"tile-{layer.replace(':', '_')}-{key}.json")
+    print(f"  tile {layer} {key} depth={depth}", flush=True)
+    fetch(wfs_url(layer, bbox, 0, 80), dest, timeout=35, retries=3)
+    with open(dest, encoding="utf-8") as fh:
+        data = json.load(fh)
+    features = data.get("features") or []
+    matched = int(data.get("numberMatched") or data.get("totalFeatures") or len(features))
+    if matched <= len(features) or depth >= 4:
+        return features
+    mid_x = (west + east) / 2
+    mid_y = (south + north) / 2
+    out: list[dict] = []
+    for sub in (
+        (west, south, mid_x, mid_y),
+        (mid_x, south, east, mid_y),
+        (west, mid_y, mid_x, north),
+        (mid_x, mid_y, east, north),
+    ):
+        out.extend(fetch_wfs_tiles(layer, sub, depth + 1))
+    # Deduplicate by feature id when tiles overlap on shared edges.
+    seen = set()
+    unique = []
+    for feat in out:
+        fid = feat.get("id") or json.dumps(feat.get("properties"), sort_keys=True)
+        if fid in seen:
+            continue
+        seen.add(fid)
+        unique.append(feat)
+    return unique
 
 
 def fetch_wfs_limited(
@@ -465,6 +505,109 @@ def classify_area(tags: dict[str, str]) -> str | None:
     return None
 
 
+def near_ring(e: float, n: float, ring: list[list[float]], margin: float) -> bool:
+    for i in range(len(ring)):
+        x1, y1 = ring[i - 1]
+        x2, y2 = ring[i]
+        dx, dy = x2 - x1, y2 - y1
+        length2 = dx * dx + dy * dy or 1e-9
+        t = max(0.0, min(1.0, ((e - x1) * dx + (n - y1) * dy) / length2))
+        if math.hypot(e - (x1 + t * dx), n - (y1 + t * dy)) <= margin:
+            return True
+    return False
+
+
+def utm_pip(e: float, n: float, ring: list[list[float]]) -> bool:
+    inside = False
+    for i in range(len(ring)):
+        x1, y1 = ring[i - 1]
+        x2, y2 = ring[i]
+        if (y1 > n) != (y2 > n) and e < (x2 - x1) * (n - y1) / ((y2 - y1) or 1e-18) + x1:
+            inside = not inside
+    return inside
+
+
+def flatten_rings(terrain: dict, pads: list[list[list[float]]]) -> None:
+    cols = terrain["cols"]
+    rows = terrain["rows"]
+    cell = terrain["cell"]
+    origin_e = terrain["originE"]
+    origin_n = terrain["originN"]
+    for ring in pads:
+        if len(ring) < 3:
+            continue
+        es = [p[0] for p in ring]
+        ns = [p[1] for p in ring]
+        c0 = max(0, int((min(es) - origin_e) / cell) - 1)
+        c1 = min(cols - 1, int((max(es) - origin_e) / cell) + 1)
+        r0 = max(0, int((min(ns) - origin_n) / cell) - 1)
+        r1 = min(rows - 1, int((max(ns) - origin_n) / cell) + 1)
+        hits: list[tuple[int, int]] = []
+        for r in range(r0, r1 + 1):
+            for c in range(c0, c1 + 1):
+                e = origin_e + c * cell
+                n = origin_n + r * cell
+                if utm_pip(e, n, ring) or near_ring(e, n, ring, cell * 0.75):
+                    hits.append((c, r))
+        if not hits:
+            continue
+        zs = sorted(terrain["z"][r * cols + c] for c, r in hits)
+        base = zs[len(zs) // 2]
+        for c, r in hits:
+            terrain["z"][r * cols + c] = base
+    zs = terrain["z"]
+    terrain["minZ"] = min(zs)
+    terrain["maxZ"] = max(zs)
+
+
+def flatten_pads(terrain: dict, buildings: list[dict], areas: list[dict]) -> None:
+    """Set terrain under buildings, pitches, the pool and parking to one base elevation per feature."""
+    pads: list[list[list[float]]] = []
+    for building in buildings:
+        pads.extend(building.get("rings") or [])
+    for area in areas:
+        if area.get("kind") in ("pitch", "pool", "parking", "track"):
+            pads.extend(area.get("rings") or [])
+    flatten_rings(terrain, pads)
+    # Buildings last so a neighbouring pitch or parking pad cannot leave a cell above the floor.
+    flatten_rings(terrain, [ring for building in buildings for ring in (building.get("rings") or [])])
+    for building in buildings:
+        cx, cy = building["centroid"]
+        building["baseZ"] = sample_grid(terrain, cx, cy)
+    for area in areas:
+        cx, cy = area["centroid"]
+        area["baseZ"] = sample_grid(terrain, cx, cy)
+
+
+def sample_grid(terrain: dict, e: float, n: float) -> float:
+    fx = (e - terrain["originE"]) / terrain["cell"]
+    fy = (n - terrain["originN"]) / terrain["cell"]
+    c = max(0, min(terrain["cols"] - 1, int(round(fx))))
+    r = max(0, min(terrain["rows"] - 1, int(round(fy))))
+    return terrain["z"][r * terrain["cols"] + c]
+
+
+def sample_anadem(min_e: float, min_n: float, max_e: float, max_n: float) -> dict:
+    out = os.path.join(CACHE, "terrain-anadem.json")
+    subprocess.run(
+        [
+            "node",
+            os.path.join(ROOT, "scripts", "sample-anadem-campus.mjs"),
+            "https://metadados.snirh.gov.br/files/anadem_v1_tiles/anadem_v1_23K.tif",
+            out,
+            str(min_e),
+            str(min_n),
+            str(max_e),
+            str(max_n),
+            "5",
+        ],
+        check=True,
+        cwd=ROOT,
+    )
+    with open(out, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
 def sample_copernicus(min_e: float, min_n: float, max_e: float, max_n: float) -> dict:
     tif = os.path.join(CACHE, "copernicus-glo30-s20-w044.tif")
     url = (
@@ -493,6 +636,18 @@ def sample_copernicus(min_e: float, min_n: float, max_e: float, max_n: float) ->
 
 
 def terrain_source_record(kind: str, fetched_at: str) -> dict:
+    if kind == "anadem":
+        return {
+            "layer": "terrain",
+            "source": "ANADEM v1 — modelo digital de terreno da América do Sul",
+            "via": "https://metadados.snirh.gov.br/files/anadem_v1_tiles/anadem_v1_23K.tif",
+            "license": "Uso livre com atribuição (ANA / UFRGS-IPH)",
+            "attribution": "ANADEM, UFRGS-IPH e Agência Nacional de Águas e Saneamento Básico",
+            "date": "ANADEM v1; tile 23K sampled " + fetched_at,
+            "fetched": fetched_at,
+            "surveyed": "reconstructed",
+            "note": "Bare-earth DTM at 30 m, vegetation bias removed from Copernicus GLO-30. Used because the PBH contour WFS did not complete.",
+        }
     if kind == "pbh-curvas-1m":
         return {
             "layer": "terrain",
@@ -503,7 +658,7 @@ def terrain_source_record(kind: str, fetched_at: str) -> dict:
             "date": "municipal 1 m contours; WFS extract " + fetched_at,
             "fetched": fetched_at,
             "surveyed": "surveyed",
-            "note": "Grid interpolated at 5 m from contour vertices.",
+            "note": "Grid interpolated at 5 m from contour vertices, then flattened under buildings, pitches, the pool and parking.",
         }
     return {
         "layer": "terrain",
@@ -556,7 +711,7 @@ def main() -> int:
     contour_error = None
     try:
         # Small pages: this layer stalls on large GetFeature responses.
-        contours = fetch_wfs_limited("ide_bhgeo:CURVA_NIVEL_SEGMENTADA_1M", bbox, page=10, timeout=12, retries=2)
+        contours = fetch_wfs_tiles("ide_bhgeo:CURVA_NIVEL_SEGMENTADA_1M", bbox)
         print(f"  contour segments: {len(contours)}", flush=True)
     except Exception as err:  # noqa: BLE001 — fall back to Copernicus if the municipal WFS stalls
         contour_error = "PBH WFS GetFeature for CURVA_NIVEL_SEGMENTADA_1M timed out"
@@ -787,8 +942,14 @@ def main() -> int:
     if len(samples) >= 50:
         terrain = idw_grid(samples, min_e, min_n, max_e, max_n, cell=5.0)
     else:
-        terrain_source = "copernicus-glo30"
-        terrain = sample_copernicus(min_e, min_n, max_e, max_n)
+        try:
+            terrain = sample_anadem(min_e, min_n, max_e, max_n)
+            terrain_source = "anadem"
+        except Exception as err:  # noqa: BLE001
+            print(f"  ANADEM unavailable: {err}", flush=True)
+            terrain_source = "copernicus-glo30"
+            terrain = sample_copernicus(min_e, min_n, max_e, max_n)
+    flatten_pads(terrain, buildings, areas)
 
     named = sum(1 for b in buildings if b["labelKind"] == "name")
     ref_only = sum(1 for b in buildings if b["labelKind"] == "ref")
@@ -835,7 +996,11 @@ def main() -> int:
     )
     if terrain_source == "pbh-curvas-1m":
         limitations.append(
-            "Terrain is interpolated from PBH 1 m contour lines, not from a downloaded LiDAR point cloud. The 2015 MDT raster is catalogued on the BHGeo cartographic collection without a direct open file URL in this pipeline."
+            "Terrain is interpolated from PBH 1 m contour lines, then flattened under building footprints, pitches, the pool and parking. The 2015 MDT raster is catalogued on the BHGeo cartographic collection without a direct open file URL in this pipeline."
+        )
+    elif terrain_source == "anadem":
+        limitations.append(
+            "PBH 1 m contours did not complete. Terrain is ANADEM, a 30 m bare-earth DTM, then flattened under building footprints, pitches, the pool and parking."
         )
     else:
         limitations.append(

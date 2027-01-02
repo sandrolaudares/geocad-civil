@@ -1,6 +1,6 @@
 {
   "file": "campus.json",
-  "bytes": 281387,
+  "bytes": 462207,
   "counts": {
     "buildings": 80,
     "buildingsNamed": 75,
@@ -15,8 +15,8 @@
     "greens": 10,
     "worship": 1,
     "pbhBuildingsBbox": 2454,
-    "contourSegments": 0,
-    "terrainSamples": 8840
+    "contourSegments": 9261,
+    "terrainSamples": 96241
   },
   "fetched": "2027-01-02",
   "limitations": [
@@ -24,8 +24,7 @@
     "5 pitch polygons have sport/surface tags but no name in OSM; they are shown by sport and surface only.",
     "The mapped swimming pool has leisure=swimming_pool and sport=swimming, but no name tag.",
     "Building heights are mostly absent from OSM. Where PBH 2015 photogrammetric estimates exist they are used and flagged as estimated; otherwise a default height is used and flagged.",
-    "PBH 1 m contour GetFeature stalled or was unreachable during this extract, and the 2015 MDT raster has no direct open download URL. Terrain is sampled from Copernicus GLO-30 (30 m DSM, which includes vegetation and building roofs) and flagged as reconstructed.",
-    "Contour WFS error recorded by the pipeline: PBH WFS GetFeature for CURVA_NIVEL_SEGMENTADA_1M timed out",
+    "Terrain is interpolated from PBH 1 m contour lines, then flattened under building footprints, pitches, the pool and parking. The 2015 MDT raster is catalogued on the BHGeo cartographic collection without a direct open file URL in this pipeline.",
     "Pitch line markings are drawn from the mapped outline and sport tag; they are a schematic reconstruction, not a surveyed marking plan.",
     "PBH EDIFICACAO supplies height estimates and identifiers. Building names come from OSM. PBH footprints were not substituted for OSM footprints."
   ]
