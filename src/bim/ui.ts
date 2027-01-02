@@ -18,6 +18,11 @@ import { displayIfcName, displaySensorName } from "./names";
 import { sampleTwinSensors } from "./sample";
 import { parseSensorTable, timelineLength, valueAt, type TwinSensor } from "./twin";
 import { BimView } from "./view";
+import { bindCampus, campusActive, clearCampus, exposeCampus, relocalizeCampus, showCampus } from "./campus-ui";
+
+function renderCampusSafe(): void {
+  showCampus(true);
+}
 
 export interface BimHost {
   project: () => Project;
@@ -70,6 +75,7 @@ export function bindBim(next: BimHost): void {
   host = next;
   const host3d = document.getElementById("bim3d");
   if (host3d && !view) view = new BimView(host3d);
+  bindCampus();
   if (view) {
     view.onPick = (id) => {
       selectedId = id;
@@ -180,6 +186,17 @@ export function showBim(on: boolean): void {
   if (cad) cad.hidden = on;
   if (view3d && on) view3d.hidden = true;
   if (bim3d) bim3d.hidden = !on;
+  if (campusActive()) {
+    view?.setVisible(false);
+    const bimCanvas = document.querySelector("#bim3d canvas:not(.campus-gl):not(.campus-mini)") as HTMLCanvasElement | null;
+    if (bimCanvas) bimCanvas.hidden = on;
+    showCampus(on);
+    if (on) renderAllBim();
+    return;
+  }
+  showCampus(false);
+  const stale = document.querySelector("#bim3d canvas:not(.campus-gl):not(.campus-mini)") as HTMLCanvasElement | null;
+  if (stale) stale.hidden = false;
   view?.setVisible(on);
   if (on) {
     view?.resize();
@@ -285,6 +302,10 @@ function fillClassFilter(): void {
 }
 
 function renderAllBim(): void {
+  if (campusActive()) {
+    renderCampusSafe();
+    return;
+  }
   renderTree();
   renderInspector();
   renderTwin();
@@ -432,6 +453,7 @@ function linkAnalysis(sensor: TwinSensor, value: number | null): string {
 }
 
 function refreshScene(): void {
+  if (campusActive()) return;
   if (!view || !host) return;
   const tin = host.tin();
   if (!tin) return;
@@ -527,6 +549,7 @@ export function exposeBim(): void {
     selected: () => selectedId,
     threshold: (body: { value: number; warn?: number; alert?: number }) => twinThreshold(body),
   };
+  exposeCampus();
 }
 
 export function relocalizeBim(): void {
@@ -534,9 +557,11 @@ export function relocalizeBim(): void {
     for (const sensor of sensors) sensor.name = displaySensorName(sensor.id, sensor.name);
   }
   if (catalog) renderAllBim();
+  relocalizeCampus();
 }
 
 export function clearBim(): void {
+  clearCampus();
   catalog = null;
   meshes.clear();
   sensors = [];

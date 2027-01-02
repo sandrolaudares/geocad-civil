@@ -165,9 +165,9 @@ button { cursor: pointer; }
 .tools button.active { background: var(--accent); color: white; border-color: var(--accent); }
 
 .stage { position: relative; min-width: 0; min-height: 0; background: #e7efe8; }
-#cad, #view3d, #view3d canvas, #bim3d, #bim3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#cad, #view3d, #view3d canvas, #bim3d, #bim3d canvas:not(.campus-mini) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #view3d[hidden], #bim3d[hidden], #profile-panel[hidden], .modal[hidden], #toast[hidden] { display: none !important; }
-.bim-panel { height: 38%; }
+.bim-panel { height: 38%; position: relative; z-index: 6; background: var(--panel); }
 .bim-split { display: grid; grid-template-columns: 220px 220px 1fr; gap: 8px; min-height: 0; overflow: auto; }
 .bim-split .bim-tree { max-height: 150px; }
 .twin-dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; overflow: auto; }
@@ -653,9 +653,29 @@ th:first-child, td:first-child { text-align: left; }
   input, select, textarea { font-size: 16px; }
 }
 
+.campus-list { max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.campus-row { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 7px 8px; font-size: 12px; }
+.campus-row.active { background: #e7efe8; }
+.campus-pin { pointer-events: auto; border: 0; border-radius: 999px; background: rgba(20, 53, 44, 0.88); color: #f4f1ea; padding: 3px 8px; font-size: 11px; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+.campus-pin.museum { background: #8d5a3c; }
+.campus-pin.unnamed { background: rgba(92, 107, 100, 0.9); }
+.campus-pin.active { outline: 2px solid #f4d35e; }
+.campus-hud { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.campus-modes { pointer-events: auto; position: absolute; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 180px); }
+.campus-modes button { border: 1px solid #d9d3c7; background: rgba(251,250,247,0.94); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+.campus-modes button.active { background: #0f6e56; color: #fff; border-color: #0f6e56; }
+.campus-mini { position: absolute; right: 10px; top: 10px; width: 132px; height: 132px; border-radius: 10px; border: 1px solid #d9d3c7; pointer-events: none; }
+.campus-attrib { position: absolute; left: 10px; bottom: 8px; margin: 0; color: #14352c; font-size: 11px; background: rgba(251,250,247,0.82); padding: 2px 6px; border-radius: 6px; }
+.campus-joy { pointer-events: auto; position: absolute; left: 16px; bottom: 28px; width: 112px; height: 112px; border-radius: 50%; background: rgba(20,53,44,0.28); }
+.campus-joy-knob { position: absolute; left: 36px; top: 36px; width: 40px; height: 40px; border-radius: 50%; background: rgba(251,250,247,0.92); }
+#bim3d { position: absolute; inset: 0; overflow: hidden; }
+.campus-labels { z-index: 3; overflow: hidden; }
+
 @media (max-width: 980px) {
   .bim-split { grid-template-columns: 1fr; }
   .bim-panel { height: 46%; }
+  .campus-mini { width: 96px; height: 96px; }
+  .campus-modes { max-width: calc(100% - 120px); }
 }
 
 @media (max-width: 980px) and (min-width: 700px) {

@@ -60,6 +60,19 @@ JSZip
   Licença: MIT ou GPL-3.0, à escolha; este projeto usa a opção MIT.
   Uso: leitura e escrita de ODS, DOCX, ODT e pacotes ZIP.
 
+OpenStreetMap
+  Licença: ODbL 1.0
+  Atribuição: © OpenStreetMap contributors
+  Uso: limite, edificações, caminhos, esporte, piscina, estacionamento e áreas verdes do campus PUC Minas Coração Eucarístico.
+
+Prodabel / Prefeitura de Belo Horizonte
+  Licença: Creative Commons Atribuição (CC BY)
+  Uso: estimativa de altura e identificador das edificações (EDIFICACAO, levantamento de 2015).
+
+Copernicus DEM GLO-30
+  Atribuição: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA
+  Uso: terreno do campus quando as curvas de nível municipais não puderam ser baixadas.
+
 A delineação por níveis também se apoia em:
   Wu, Q., Lane, C. R., Wang, L., Vanderhoof, M. K., Christensen, J. R.,
   e Liu, H. (2019). Efficient delineation of nested depression hierarchy

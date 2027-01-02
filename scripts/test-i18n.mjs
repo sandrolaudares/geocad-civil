@@ -42,7 +42,7 @@ walk(join(root, "src"));
 
 // Dynamic hint keys are built as hint.${step}.
 for (let step = 1; step <= 13; step++) used.add(`hint.${step}`);
-for (const kind of ["serra", "mg", "parque", "industrial", "bacias", "topo", "canal", "gemeo"]) {
+for (const kind of ["serra", "mg", "parque", "industrial", "bacias", "topo", "canal", "gemeo", "pucminas"]) {
   used.add(`sample.${kind}.name`);
   used.add(`sample.${kind}.short`);
 }
@@ -59,12 +59,13 @@ const sameOk = new Set([
   "channel.tc.california", "channel.method.scs", "channel.sec.trap", "channel.sec.tri",
   "channel.checkOk", "channel.checkNok", "status.osnap", "status.ortho", "status.offset",
   "layer.tin", "layer.xref", "layer.offset", "layer.zero",
+  "campus.attrib",
   "sheet.institution", "credits.lead", "legal",
 ]);
 const ptMarker = /[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]|\b(não|para|pelo|pela|arquivo|camada|desenho|terreno|curva|alinhamento|platô|talude|vazão|bacia|gêmeo|edificação|pavimento|laje|parede)\b/i;
 for (const key of enKeys) {
   if (en[key] === pt[key] && !sameOk.has(key)) errors.push(`en equals pt: ${key}`);
-  if (ptMarker.test(en[key]) && key !== "about.affiliation" && key !== "sheet.institution" && key !== "credits.lead" && key !== "legal") {
+  if (ptMarker.test(en[key]) && key !== "about.affiliation" && key !== "sheet.institution" && key !== "credits.lead" && key !== "legal" && key !== "sample.pucminas.name" && key !== "sample.pucminas.notes" && key !== "campus.title") {
     errors.push(`Portuguese leftover in en: ${key}: ${en[key]}`);
   }
 }
