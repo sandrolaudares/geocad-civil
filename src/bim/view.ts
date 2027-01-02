@@ -144,37 +144,47 @@ export class BimView {
       this.root.add(new THREE.Points(pg, new THREE.PointsMaterial({ size: 1.6, color: 0x3d4f48 })));
     }
 
+    const overlayBox = new THREE.Box3();
     if (input.corridor?.points.length) {
       const cpos: number[] = [];
       for (const [ia, ib, ic] of input.corridor.triangles) {
         for (const idx of [ia, ib, ic]) {
           const p = input.corridor.points[idx];
           if (!p) continue;
-          cpos.push(p.x - cx, (p.z - cz) * input.exaggeration + 0.35, -(p.y - cy));
+          const z = Math.max(p.z, sampleTinZ(tin, p.x, p.y) ?? p.z);
+          cpos.push(p.x - cx, (z - cz) * input.exaggeration + 0.45, -(p.y - cy));
         }
       }
       const cg = new THREE.BufferGeometry();
       cg.setAttribute("position", new THREE.Float32BufferAttribute(cpos, 3));
       cg.computeVertexNormals();
-      this.root.add(new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: 0xd9a441, side: THREE.DoubleSide })));
+      const corridor = new THREE.Mesh(
+        cg,
+        new THREE.MeshLambertMaterial({ color: 0xd9a441, side: THREE.DoubleSide, depthTest: false }),
+      );
+      corridor.renderOrder = 8;
+      this.root.add(corridor);
+      overlayBox.expandByObject(corridor);
     }
 
     if (input.channel) {
-      const pts: number[] = [];
-      for (const s of input.channel.sections) {
-        pts.push(s.x - cx, (s.invert - cz) * input.exaggeration + 0.4, -(s.y - cy));
-      }
-      if (pts.length >= 6) {
-        const lg = new THREE.BufferGeometry();
-        lg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-        this.root.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0x1a6aa5 })));
-        const water: number[] = [];
-        for (const s of input.channel.sections) {
-          water.push(s.x - cx, (s.water - cz) * input.exaggeration + 0.55, -(s.y - cy));
-        }
-        const wg = new THREE.BufferGeometry();
-        wg.setAttribute("position", new THREE.Float32BufferAttribute(water, 3));
-        this.root.add(new THREE.Line(wg, new THREE.LineBasicMaterial({ color: 0x2e86c1 })));
+      const axis = channelOverlayPoints(input.channel, tin);
+      if (axis.length >= 2) {
+        const channel = overlayTube(axis, cx, cy, cz, input.exaggeration, 0.85, 0x0b6ea8, 1.1);
+        const water = overlayTube(
+          axis.map((p) => ({ ...p, z: p.z + 0.35 })),
+          cx,
+          cy,
+          cz,
+          input.exaggeration,
+          0.45,
+          0x3aa0d8,
+          1.45,
+        );
+        this.root.add(channel);
+        this.root.add(water);
+        overlayBox.expandByObject(channel);
+        overlayBox.expandByObject(water);
       }
     }
 
@@ -183,12 +193,19 @@ export class BimView {
         const a = input.structures.find((s) => (s as { id?: string }).id === pipe.from) ?? input.structures[0];
         const b = input.structures.find((s) => (s as { id?: string }).id === pipe.to) ?? input.structures[1];
         if (!a || !b) continue;
+        const za = Math.max(a.invert, sampleTinZ(tin, a.x, a.y) ?? a.invert) + 0.35;
+        const zb = Math.max(b.invert, sampleTinZ(tin, b.x, b.y) ?? b.invert) + 0.35;
         const curve = new THREE.LineCurve3(
-          new THREE.Vector3(a.x - cx, (a.invert - cz) * input.exaggeration, -(a.y - cy)),
-          new THREE.Vector3(b.x - cx, (b.invert - cz) * input.exaggeration, -(b.y - cy)),
+          new THREE.Vector3(a.x - cx, (za - cz) * input.exaggeration, -(a.y - cy)),
+          new THREE.Vector3(b.x - cx, (zb - cz) * input.exaggeration, -(b.y - cy)),
         );
-        const tube = new THREE.TubeGeometry(curve, 1, Math.max(0.15, pipe.dn / 2000), 8, false);
-        this.root.add(new THREE.Mesh(tube, new THREE.MeshLambertMaterial({ color: 0x1d4e89 })));
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 1, Math.max(0.22, pipe.dn / 1600), 8, false),
+          new THREE.MeshLambertMaterial({ color: 0x1d4e89, depthTest: false }),
+        );
+        tube.renderOrder = 9;
+        this.root.add(tube);
+        overlayBox.expandByObject(tube);
       }
     }
 
@@ -247,8 +264,9 @@ export class BimView {
     const focus = this.bimGroup.children.length ? this.bimGroup : this.root;
     const box = new THREE.Box3().setFromObject(focus);
     const center = box.getCenter(new THREE.Vector3());
-    const size = Math.max(box.getSize(new THREE.Vector3()).length(), 28);
-    this.camera.position.set(center.x + size * 1.15, center.y + size * 0.72, center.z + size * 1.25);
+    // Pull back from the building so the draped channel stays in the default sample camera.
+    const size = Math.max(box.getSize(new THREE.Vector3()).length(), 28) * (overlayBox.isEmpty() ? 1 : 1.85);
+    this.camera.position.set(center.x + size * 1.05, center.y + size * 0.78, center.z + size * 1.15);
     this.controls.target.copy(center);
     this.controls.update();
   }
@@ -330,6 +348,59 @@ export class BimView {
       else if (mat) mat.dispose();
     });
   }
+}
+
+function sampleTinZ(tin: TinResult, x: number, y: number): number | null {
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const p of tin.points) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = p.z;
+    }
+  }
+  return best;
+}
+
+function channelOverlayPoints(
+  channel: ChannelResult,
+  tin: TinResult,
+): { x: number; y: number; z: number }[] {
+  if (channel.sections.length >= 2) {
+    return channel.sections.map((s) => {
+      const terrain = sampleTinZ(tin, s.x, s.y);
+      const z = Math.max(s.ground, terrain ?? s.ground, s.water, s.invert);
+      return { x: s.x, y: s.y, z };
+    });
+  }
+  return channel.channel.axis.map((p, i) => {
+    const grade = channel.channel.grade[i]?.z ?? channel.sections[i]?.ground ?? 0;
+    const terrain = sampleTinZ(tin, p.x, p.y);
+    return { x: p.x, y: p.y, z: Math.max(grade, terrain ?? grade) };
+  });
+}
+
+function overlayTube(
+  pts: { x: number; y: number; z: number }[],
+  cx: number,
+  cy: number,
+  cz: number,
+  exaggeration: number,
+  radius: number,
+  color: number,
+  lift: number,
+): THREE.Mesh {
+  const vectors = pts.map(
+    (p) => new THREE.Vector3(p.x - cx, (p.z - cz) * exaggeration + lift, -(p.y - cy)),
+  );
+  const curve = new THREE.CatmullRomCurve3(vectors);
+  const mesh = new THREE.Mesh(
+    new THREE.TubeGeometry(curve, Math.max(8, vectors.length * 2), radius, 8, false),
+    new THREE.MeshLambertMaterial({ color, depthTest: false }),
+  );
+  mesh.renderOrder = 12;
+  return mesh;
 }
 
 function classColor(cls: string): number {
